@@ -1,0 +1,30 @@
+# Technical source registry
+
+The [in-app registry](src/content/sources.ts) is the maintained list of inspected source records. Controller setup references also live with the [controller lessons](src/content/controllerStudios.ts). Each record carries an ID, title, publisher, direct URL, product or domain, applicable revision and season, supported claims, verification status, and date reviewed. Firmware and software versions appear when a claim depends on them. The [hardware profiles](src/hardware/profiles.ts) map modeled devices to their technical references.
+
+## Controller and season scope
+
+- FIRST announced Systemcore as the sole main robot controller for official 2027 FRC events. The December shipping announcement confirms a power input cable with every production unit. [Systemcore On-sale Date Update](https://www.firstinspires.org/community-blog/2026-systemcore-on-sale-date-update), [Systemcore Shipping Details](https://www.firstinspires.org/community-blog/2026-systemcore-shipping-details).
+- FIRST described production changes from its initial FRC alpha units, including removal of the wire-to-board power and CAN connectors. The WPILib introduction links to an alpha-era technical specification. Wireframe 8029 avoids using that PDF’s exact electrical values as production specifications. [FIRST production announcement](https://www.firstinspires.org/community-blog/2026-systemcore-pricing-and-availability), [WPILib Systemcore Introduction](https://docs.wpilib.org/en/latest/docs/software/systemcore-info/systemcore-introduction.html), [Limelight cable guide](https://downloads.limelightvision.io/documents/systemcore_motioncore_cable_specifications.pdf).
+- Configuration lessons refer to published testing instructions and prerelease tool/image combinations. Match the installed hardware and software versions to the applicable documentation before configuring a physical robot. [WPILib SystemcoreTesting](https://github.com/wpilibsuite/SystemcoreTesting), [Systemcore Network Troubleshooting](https://docs.wpilib.org/en/latest/docs/networking/networking-introduction/roborio-network-troubleshooting.html).
+- The 2026 TU22 rules, including the historical R609 power path and R701 controller rule, provide scope-limited examples. The 2027 controller announcement and staged rules previews do not establish complete electrical legality. The full 2027 manual and applicable team updates were pending at review on December 11, 2026. [REBUILT Game Manual](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf), [BIOCORE Game & Season](https://www.firstinspires.org/programs/frc/game-and-season), [2027 Rule Preview Part 1](https://www.firstinspires.org/community-blog/2026-event-robot-rule-preview-for-2027-season-part-1).
+
+## Additional hardware and networking references
+
+- The original CTRE PDP uses separate 30 A and 40 A channel groups, dedicated fused connections, and jumper-selectable 120 Ω CAN termination. The learning exercises identify where the virtual REV PDH differs from that historical panel. [CTRE PDP User’s Guide, revision 1.6](https://ctre.download/files/user-manual/PDP%20User%27s%20Guide.pdf).
+- CANivore connects a host through USB to a separate CAN FD trunk. The CAN indicator, adapter power and onboard wireless status describe different functions. Connected CAN peripherals need separate device power. [CTRE CANivore hardware reference](https://v6.docs.ctr-electronics.com/en/latest/docs/canivore/canivore-intro.html), [CTRE hardware-attached simulation guide](https://v6.docs.ctr-electronics.com/en/stable/docs/canivore/canivore-hardware-attached.html).
+- PhotonVision’s v2026.3.2 networking guidance distinguishes physical links, device addressing and application configuration. It documents keeping the VH-109 passive PoE outputs off in the illustrated setup. The course uses the version-specific guide to teach layer isolation. Verify installed compatibility for the 2027 stack. [PhotonVision networking](https://docs.photonvision.org/en/v2026.3.2/docs/quick-start/networking.html), [PhotonVision troubleshooting](https://docs.photonvision.org/en/v2026.3.2/docs/troubleshooting/networking-troubleshooting.html).
+- CTRE’s Pigeon 2.0 bulletin describes the original and vS firmware variants. Read the hardware designation in Phoenix Tuner X before updating an external IMU. [Pigeon 2.0 product specifications](https://store.ctr-electronics.com/products/pigeon-2), [Pigeon 2.0 hardware bulletin](https://store.ctr-electronics.com/blogs/news/pigeon-2-0-hardware-update).
+- NEO V1.1 and NEO 550 classroom comparisons use their 12 V REV product values. For measured comparisons, retain the test supply, motor and controller configuration with the result. [REV NEO V1.1 specifications](https://docs.revrobotics.com/brushless/neo/v1.1), [REV NEO 550 specifications](https://docs.revrobotics.com/brushless/neo/550).
+
+## Source categories
+
+| Claim | Use in the course |
+| --- | --- |
+| FIRST competition requirements | Attach the applicable season and rule or announcement. Keep previews and historical manuals labeled. |
+| Manufacturer requirements and recommendations | Attach the device revision and the applicable pinout, cable, terminal, protection, or configuration reference. Identify a recommendation as such. |
+| Engineering guidance | Explain the mechanism and how to measure, inspect, or test it. A working circuit can still fail a season or inspection requirement. |
+| Educational approximations | Identify selected loads, voltages, geometry, nominal thresholds, and simplified CAN and power behavior. See [SIMULATION_MODELS.md](SIMULATION_MODELS.md). |
+| Unverified or prerelease details | Record the uncertainty. Never transfer an electrical value from alpha units to production based on a matching name. |
+
+For additional work, inspect the originating manufacturer or FIRST document and confirm the relevant version before adding factual claims. Capture the date checked and the narrow claim verified by that document. Explain what a model omits if the behavior differs from the physical system.

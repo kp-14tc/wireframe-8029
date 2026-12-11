@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test'
+
+test('changes CAN FD demand and advances one bus through fault confinement', async ({ page }) => {
+  await page.goto('/simulators/can-link')
+  await expect(page.getByRole('heading', { name: 'CAN timing and fault counters' })).toBeVisible()
+  const a = page.getByRole('region', { name: 'CAN bus A', exact: true })
+  const b = page.getByRole('region', { name: 'CAN bus B', exact: true })
+  await b.getByRole('spinbutton', { name: 'Payload (bytes)' }).fill('9')
+  await expect(b.getByText(/12 B on wire/)).toBeVisible()
+  await b.getByRole('checkbox', { name: 'Active Classical-only peer' }).check()
+  await expect(b.getByText(/active Classical-only peer can reject FD frames/)).toBeVisible()
+  await expect(a.getByText(/8 B on wire/)).toBeVisible()
+  await b.getByRole('checkbox', { name: 'Active Classical-only peer' }).uncheck()
+  await a.getByRole('spinbutton', { name: 'Occurrences' }).fill('16')
+  await a.getByRole('button', { name: 'Apply events' }).click()
+  await expect(a.getByText('Error passive', { exact: true })).toBeVisible()
+  await expect(b.getByText('Error active', { exact: true })).toBeVisible()
+  await a.getByRole('button', { name: 'Apply events' }).click()
+  await expect(a.getByText('Bus off', { exact: true })).toBeVisible()
+  await a.getByRole('combobox', { name: 'Fault or recovery event' }).selectOption('idle-group')
+  await a.getByRole('spinbutton', { name: 'Occurrences' }).fill('128')
+  await a.getByRole('button', { name: 'Apply events' }).click()
+  await expect(a.getByText('Error active', { exact: true })).toBeVisible()
+  await expect(b.getByRole('list', { name: 'Bus B event log' })).toHaveCount(0)
+  await expect(page.getByText('2.0 V', { exact: true })).toBeVisible()
+  await page.getByRole('slider').press('End')
+  await expect(page.getByText('2.0 V', { exact: true })).toBeVisible()
+})
+
+test('fits narrow screens with the profile matrix open', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/simulators/can-link')
+  await expect(page.getByRole('heading', { name: 'CAN timing and fault counters' })).toBeVisible()
+  await page.getByText('Hardware profiles and model assumptions', { exact: true }).click()
+  await expect(page.getByRole('rowheader', { name: 'Motioncore Bridge · pre-release' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  expect(await page.getByRole('table').evaluate((table) => table.scrollWidth <= table.clientWidth)).toBe(
+    true,
+  )
+  await page.screenshot({ path: testInfo.outputPath('can-link-mobile.png'), fullPage: true })
+})

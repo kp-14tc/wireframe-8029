@@ -1,0 +1,402 @@
+import { legacyPdpRobot } from '../../engine/legacyProject'
+import { useRef, useState } from 'react'
+import {
+  Check,
+  ChevronDown,
+  Download,
+  FolderOpen,
+  Power,
+  Redo2,
+  Save,
+  Undo2,
+  Upload,
+} from 'lucide-react'
+import { readStored, writeStored } from '../../app/storage'
+import { architectureLabels, makeDevice, makeProject } from '../../engine'
+import type { ElectricalSimulation } from '../../engine'
+import type { Architecture, DeviceKind, Project } from '../../types/contracts'
+import {
+  appendWire,
+  canConnect,
+  downloadProject,
+  fixed,
+  makeReferenceBench,
+  signalStyle,
+  switchArchitecture,
+  validateProject,
+} from './benchModel'
+import { HardwareLibrary, Inspector } from './WorkbenchPanels'
+import WorkbenchCanvas from './WorkbenchCanvas'
+import type { BenchSelection, ViewFilter } from './WorkbenchCanvas'
+import type { ProjectHistory } from './useProjectHistory'
+
+const snapshotKey = 'workbench-snapshots'
+
+function projectSnapshots() {
+  const stored = readStored<unknown>(snapshotKey, [])
+  return Array.isArray(stored)
+    ? stored.flatMap((item) => {
+        const project = validateProject(item)
+        return project ? [project] : []
+      })
+    : []
+}
+
+function snapshotName(project: Project) {
+  return project.name.trim() || 'Untitled wiring project'
+}
+
+interface WorkbenchProps {
+  history: ProjectHistory
+  simulation: ElectricalSimulation
+  initialFilter?: ViewFilter
+  isCase?: boolean
+  savedProjectKey?: string
+}
+
+export function Workbench({
+  history,
+  simulation,
+  initialFilter = 'all',
+  isCase,
+  savedProjectKey = 'workbench-saved',
+}: WorkbenchProps) {
+  const { project, update } = history
+  const [selection, setSelection] = useState<BenchSelection>(null)
+  const [filter, setFilter] = useState<ViewFilter>(initialFilter)
+  const [notice, setNotice] = useState('')
+  const [snapshots, setSnapshots] = useState<Project[]>(() =>
+    savedProjectKey === 'workbench-saved' && !isCase ? projectSnapshots() : [],
+  )
+  const [canvasRevision, setCanvasRevision] = useState(0)
+  const filePicker = useRef<HTMLInputElement>(null)
+  const updateCanvas = () => setCanvasRevision((revision) => revision + 1)
+  function load(next: Project, message: string) {
+    update(() => next)
+    setSelection(null)
+    setNotice(message)
+    updateCanvas()
+  }
+
+  function saveProject() {
+    writeStored(savedProjectKey, project)
+    if (savedProjectKey === 'workbench-saved') {
+      const named = [
+        project,
+        ...projectSnapshots().filter((item) => snapshotName(item) !== snapshotName(project)),
+      ]
+      writeStored(snapshotKey, named)
+      setSnapshots(named)
+    }
+    setNotice(`Saved “${snapshotName(project)}” in this browser.`)
+  }
+
+  function addDevice(kind: DeviceKind) {
+    const id = `${kind}-${crypto.randomUUID()}`
+    const layoutIndex = project.devices.length
+    const rightmost = Math.max(0, ...project.devices.map((device) => device.x))
+    const device = makeDevice(kind, id, layoutIndex ? rightmost + 200 : 40, 50 + (layoutIndex % 3) * 120)
+    if (kind === 'controller') device.name = architectureLabels[project.architecture]
+    update((current) => ({ ...current, devices: [...current.devices, device] }))
+    setSelection({ type: 'device', id })
+    updateCanvas()
+  }
+
+  function connect(a: string, b: string) {
+    const next = appendWire(project, a, b)
+    if (next === project) {
+      setNotice('These terminals are already connected.')
+      return
+    }
+    update((current) => ({ ...current, wires: [...current.wires, next.wires[next.wires.length - 1]] }))
+    setSelection({ type: 'wire', id: next.wires[next.wires.length - 1].id })
+    setNotice('')
+  }
+
+  return (
+    <section className="panel sim-workbench" aria-label="Wiring workbench">
+      <div className="sim-toolbar">
+        <div className="sim-toolbar-main">
+          <label className={`sim-field sim-project-name ${isCase ? 'sim-case-title' : ''}`}>
+            <span>{isCase ? 'Case circuit' : 'Project'}</span>
+            {isCase ? (
+              <strong>{project.name}</strong>
+            ) : (
+              <input
+                aria-label="Project name"
+                value={project.name}
+                maxLength={120}
+                onChange={(event) => {
+                  const name = event.target.value
+                  update((current) => ({ ...current, name }))
+                }}
+              />
+            )}
+          </label>
+          {!isCase && (
+            <label className="sim-field sim-architecture">
+              <span>Architecture</span>
+              <select
+                aria-label="Architecture"
+                value={project.architecture}
+                onChange={(event) => {
+                  const architecture = event.target.value as Architecture
+                  const next = switchArchitecture(project, architecture)
+                  const removed = project.wires.length - next.wires.length
+                  load(
+                    next,
+                    removed
+                      ? `Switched profile and removed ${removed} conductor(s) on unavailable interfaces.`
+                      : 'Switched controller profile. Circuit is de-energized.',
+                  )
+                }}
+              >
+                {Object.entries(architectureLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <div className="sim-toolbar-controls">
+          <span className="sim-status" aria-live="polite">
+            <i className={`sim-led ${project.energized ? 'sim-led-on' : ''}`} />
+            {project.energized ? 'Energized' : 'De-energized'}
+          </span>
+          <button
+            className={`btn ${project.energized ? '' : 'primary'}`}
+            onClick={() => update((current) => ({ ...current, energized: !current.energized }))}
+          >
+            <Power size={15} aria-hidden /> {project.energized ? 'De-energize' : 'Energize'}
+          </button>
+          <button
+            className="btn sim-icon-btn"
+            aria-label="Undo change"
+            title="Undo change"
+            disabled={!history.canUndo}
+            onClick={history.undo}
+          >
+            <Undo2 size={17} aria-hidden />
+          </button>
+          <button
+            className="btn sim-icon-btn"
+            aria-label="Redo change"
+            title="Redo change"
+            disabled={!history.canRedo}
+            onClick={history.redo}
+          >
+            <Redo2 size={17} aria-hidden />
+          </button>
+          {!isCase && (
+            <>
+              <button className="btn" onClick={saveProject}>
+                <Save size={15} aria-hidden /> Save
+              </button>
+              <details
+                className="sim-project-menu"
+                onToggle={(event) => {
+                  if (event.currentTarget.open && savedProjectKey === 'workbench-saved')
+                    setSnapshots(projectSnapshots())
+                }}
+              >
+                <summary className="btn">
+                  Project actions <ChevronDown size={14} aria-hidden />
+                </summary>
+                <div>
+                  <button
+                    className="sim-list-item"
+                    onClick={() => {
+                      const saved = validateProject(readStored<unknown>(savedProjectKey, null))
+                      if (saved) load(saved, 'Loaded saved project.')
+                      else setNotice('No saved project is available.')
+                    }}
+                  >
+                    <FolderOpen size={15} aria-hidden /> Load saved
+                  </button>
+                  {snapshots.length > 0 && (
+                    <details className="sim-snapshots">
+                      <summary>Saved project snapshots</summary>
+                      {snapshots.map((item) => (
+                        <button
+                          className="sim-list-item"
+                          key={snapshotName(item)}
+                          onClick={() => load(item, `Loaded “${snapshotName(item)}”.`)}
+                        >
+                          {snapshotName(item)}
+                        </button>
+                      ))}
+                    </details>
+                  )}
+                  <button className="sim-list-item" onClick={() => filePicker.current?.click()}>
+                    <Upload size={15} aria-hidden /> Import project JSON
+                  </button>
+                  <button
+                    className="sim-list-item"
+                    onClick={() => {
+                      downloadProject(project)
+                      setNotice('Project JSON exported.')
+                    }}
+                  >
+                    <Download size={15} aria-hidden /> Export project JSON
+                  </button>
+                  <button
+                    className="sim-list-item"
+                    onClick={() =>
+                      load(
+                        makeReferenceBench(project.architecture),
+                        'Loaded the reference robot. Undo can restore your previous project.',
+                      )
+                    }
+                  >
+                    Load reference robot
+                  </button>
+                  {savedProjectKey === 'workbench-saved' && (
+                    <button
+                      className="sim-list-item"
+                      onClick={() =>
+                        load(
+                          legacyPdpRobot(project.architecture === 'rio1' ? 'rio1' : 'rio2'),
+                          'Loaded a legacy roboRIO and original CTRE PDP. Undo can restore your previous project.',
+                        )
+                      }
+                    >
+                      Load legacy CTRE PDP robot
+                    </button>
+                  )}
+                  <button
+                    className="sim-list-item"
+                    onClick={() =>
+                      load(
+                        makeProject(project.architecture, 'empty'),
+                        'Started an empty project. Undo can restore your previous project.',
+                      )
+                    }
+                  >
+                    New empty project
+                  </button>
+                </div>
+              </details>
+              <input
+                ref={filePicker}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (!file) return
+                  if (file.size > 1_000_000) {
+                    setNotice('Choose a project JSON file under 1 MB.')
+                    return
+                  }
+                  void file
+                    .text()
+                    .then((raw) => validateProject(JSON.parse(raw)))
+                    .then((next) => {
+                      if (next) load(next, 'Imported project JSON.')
+                      else
+                        setNotice(
+                          'This file is missing a valid project or contains invalid terminal references.',
+                        )
+                    })
+                    .catch(() => setNotice('Could not read this project JSON.'))
+                }}
+              />
+            </>
+          )}
+        </div>
+      </div>
+      {notice && (
+        <div className="sim-notice" role="status">
+          <Check size={15} aria-hidden /> {notice}
+        </div>
+      )}
+      <div className="sim-workbench-grid">
+        <HardwareLibrary project={project} onAdd={addDevice} onSelect={setSelection} />
+        <div className="sim-canvas-wrap">
+          <div className="sim-canvas-top">
+            <span className="sim-group-label">Terminal schematic</span>
+            <div role="group" aria-label="Conductor visibility">
+              {(
+                [
+                  ['all', 'All'],
+                  ['power', 'Power'],
+                  ['can', 'CAN'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  className="sim-view-button"
+                  key={value}
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <WorkbenchCanvas
+            key={canvasRevision}
+            project={project}
+            simulation={simulation}
+            selection={selection}
+            filter={filter}
+            onSelect={setSelection}
+            onMove={(id, position) =>
+              update((current) => {
+                const device = current.devices.find((item) => item.id === id)
+                if (!device || (device.x === position.x && device.y === position.y)) return current
+                return {
+                  ...current,
+                  devices: current.devices.map((item) =>
+                    item.id === id ? { ...item, ...position } : item,
+                  ),
+                }
+              })
+            }
+            onConnect={connect}
+            onReconnect={(id, a, b) => {
+              if (!canConnect(project, a, b, id)) return
+              update((current) => ({
+                ...current,
+                wires: current.wires.map((wire) => (wire.id === id ? { ...wire, a, b } : wire)),
+              }))
+            }}
+          />
+          <div className="sim-legend" aria-label="Wire legend">
+            {Object.entries(signalStyle).map(([signal, style]) => (
+              <span key={signal}>
+                <i style={{ color: style.color, borderTopStyle: style.dash ? 'dashed' : 'solid' }}>
+                  {style.short}
+                </i>
+                {style.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <Inspector
+          project={project}
+          simulation={simulation}
+          selection={selection}
+          update={update}
+          onConnect={connect}
+        />
+      </div>
+      <div className="sim-bench-footer">
+        <span>
+          {project.devices.length} components · {project.wires.length} conductors
+        </span>
+        <div>
+          <span>
+            Battery terminals <strong>{fixed(simulation.loadedV)} V</strong>
+          </span>
+          <span>
+            Main draw <strong>{fixed(simulation.currentA, 1)} A</strong>
+          </span>
+        </div>
+      </div>
+    </section>
+  )
+}

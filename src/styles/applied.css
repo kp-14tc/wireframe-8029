@@ -1,0 +1,242 @@
+.applied {
+  max-width: 1360px;
+}
+.applied-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0;
+}
+.applied-panel {
+  padding: 22px;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.applied-panel h2 {
+  font-size: 22px;
+  letter-spacing: -0.7px;
+  font-weight: 600;
+  margin: 8px 0 12px;
+}
+.applied-panel h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 18px 0 8px;
+}
+.applied-panel p,
+.model-note,
+.applied-panel li {
+  line-height: 1.6;
+  color: var(--muted);
+  font-size: 14px;
+}
+.applied-panel p {
+  margin: 8px 0 14px;
+}
+.applied-panel ol {
+  list-style: decimal;
+  padding-left: 22px;
+}
+.applied-panel li {
+  margin: 7px 0;
+}
+.applied-panel .eyebrow {
+  font-size: 10px;
+  color: var(--accentText);
+}
+.applied-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 8px;
+}
+.applied-options button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--panel);
+  border: var(--rule);
+  padding: 11px 13px;
+  border-radius: 3px;
+}
+.applied-options button[aria-pressed='true'] {
+  color: var(--accentText);
+  border-color: var(--accentText);
+}
+.hardware-study {
+  background: #161a18;
+  border: var(--rule);
+  padding: 10px;
+  text-align: center;
+  color: #b0b5ad;
+}
+.hardware-picture {
+  max-width: 680px;
+  margin: auto;
+}
+.hardware-picture svg {
+  max-height: 360px;
+}
+.hardware-study small,
+.layout-controls small {
+  font: 10px var(--mono);
+}
+.source-link {
+  color: var(--accentText);
+  font-size: 13px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.applied-toolbar,
+.layout-controls,
+.button-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.applied-toolbar {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+.button-row {
+  margin-top: 15px;
+}
+.layout-controls {
+  margin: 16px 0;
+  align-items: end;
+}
+.layout-controls label,
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.layout-controls label:has(input[type='checkbox']) {
+  flex-direction: row;
+  align-items: center;
+  height: 35px;
+}
+.field-label {
+  margin: 15px 0;
+}
+.applied select,
+.applied textarea,
+.applied input:not([type='checkbox']) {
+  border: var(--rule);
+  border-radius: 2px;
+  padding: 7px 9px;
+  background: var(--bg);
+  color: var(--text);
+  max-width: 100%;
+}
+.applied input[type='number'] {
+  width: 100px;
+}
+.board-canvas {
+  width: 100%;
+  max-height: 500px;
+  background: #151815;
+  border: var(--rule);
+  touch-action: none;
+}
+.board-canvas g {
+  cursor: move;
+}
+.applied .table-scroll {
+  overflow-x: auto;
+}
+.applied table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.applied th,
+.applied td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px;
+  border-bottom: var(--rule);
+}
+.applied td {
+  color: var(--muted);
+}
+.acceptance-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: var(--rule);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.applied textarea {
+  width: 100%;
+}
+.model-note {
+  font-size: 12px;
+}
+@media (max-width: 750px) {
+  .applied-split {
+    grid-template-columns: 1fr;
+  }
+  .applied-panel {
+    padding: 16px;
+  }
+  .applied select {
+    width: 100%;
+  }
+}
+.rules-row {
+  padding: 12px 0;
+  border-top: var(--rule);
+}
+.rules-row div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+.rules-row small {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.rules-row p {
+  margin: 7px 0 0;
+}
+.port-hotspot {
+  cursor: pointer;
+}
+.port-hotspot:hover,
+.port-hotspot:focus-visible {
+  fill: #e252581f;
+  stroke: #f86568;
+}
+.connector-cavities {
+  margin: 1rem 0;
+  padding: 1rem 0;
+  border-block: var(--rule);
+}
+.connector-cavities code {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.connector-cavities table {
+  margin: 0.6rem 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.connector-cavities th,
+.connector-cavities td {
+  padding: 0.33rem 0.5rem;
+  border-bottom: var(--rule);
+  text-align: left;
+}
+.connector-cavities th {
+  color: var(--muted);
+}

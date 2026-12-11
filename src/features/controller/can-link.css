@@ -1,0 +1,326 @@
+.can-link-lab {
+  --can-hi: #edc04d;
+  --can-lo: #65d9b7;
+}
+:root[data-theme='light'] .can-link-lab {
+  --can-hi: #8f5e00;
+  --can-lo: #08715c;
+}
+.can-link-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin: 14px 0;
+}
+.can-link-intro,
+.can-link-card {
+  min-width: 0;
+  padding: clamp(15px, 2vw, 23px);
+}
+.can-link-intro,
+.can-link-card-head,
+.can-link-stream-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.can-link-intro p {
+  max-width: 69ch;
+}
+.can-link-card h2,
+.can-link-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.4px;
+  font-size: 19px;
+}
+.can-link-card h3 {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.can-link-card h2 svg,
+.can-link-card h3 svg {
+  color: var(--accentText);
+}
+.can-link-demand {
+  display: grid;
+  text-align: right;
+}
+.can-link-demand strong {
+  font: 19px var(--mono);
+}
+.can-link-demand span,
+.can-link-muted,
+.can-link-frame {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.can-link-muted,
+.can-link-frame {
+  margin: 8px 0;
+}
+.can-link-meter {
+  height: 5px;
+  background: var(--line);
+  margin: 10px 0 14px;
+}
+.can-link-meter i {
+  background: var(--can-lo);
+  display: block;
+  height: 100%;
+}
+.can-link-meter i.is-overloaded {
+  background: var(--accentText);
+}
+.can-link-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 11px;
+}
+.can-link-fields label,
+.can-link-offset label {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.can-link-fields input,
+.can-link-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 5px 7px;
+  background: var(--bg);
+  color: var(--text);
+}
+.can-link-toggle {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.can-link-toggle input,
+.can-link-offset input {
+  accent-color: var(--accent);
+}
+.can-link-streams {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.can-link-streams > .btn {
+  justify-self: start;
+}
+.can-link-stream {
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+}
+.can-link-stream legend {
+  padding: 0 5px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.can-link-stream-end {
+  margin-top: 8px;
+}
+.can-link-frame {
+  font-family: var(--mono);
+  margin-bottom: 0;
+}
+.can-link-issues,
+.can-link-warning {
+  color: var(--accentText);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.can-link-issues {
+  padding-left: 18px;
+  list-style: disc;
+}
+.can-link-errors {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.can-link-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 8px 0;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.can-link-readings div {
+  background: var(--bg);
+  padding: 8px;
+}
+.can-link-readings dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.can-link-readings dd {
+  font: 13px var(--mono);
+  margin: 4px 0 0;
+}
+.can-link-event-log {
+  max-height: 190px;
+  overflow: auto;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.can-link-event-log li {
+  display: grid;
+  background: var(--bg);
+  padding: 7px;
+  font-size: 12px;
+}
+.can-link-event-log small {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+.can-link-diff-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+}
+.can-link-offset .can-link-readings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.can-link-scope {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.can-link-scope-line {
+  stroke: var(--line);
+}
+.can-link-tick {
+  font: 13px var(--mono);
+  fill: var(--muted);
+}
+.can-link-trace-high,
+.can-link-trace-low {
+  fill: none;
+  stroke-width: 2.5;
+}
+.can-link-trace-high {
+  stroke: var(--can-hi);
+}
+.can-link-trace-low {
+  stroke: var(--can-lo);
+  stroke-dasharray: 6 5;
+}
+.can-link-high-label,
+.can-link-low-label {
+  font: 12px var(--mono);
+}
+.can-link-high-label {
+  fill: var(--can-hi);
+}
+.can-link-low-label {
+  fill: var(--can-lo);
+}
+.can-link-references {
+  margin-top: 14px;
+}
+.can-link-references summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.can-link-references p {
+  margin-top: 12px;
+  line-height: 1.5;
+}
+.can-link-matrix {
+  margin-top: 12px;
+  overflow: auto;
+}
+.can-link-matrix table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 590px;
+  font-size: 13px;
+  text-align: left;
+}
+.can-link-matrix :is(th, td) {
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+.can-link-matrix th {
+  min-width: 110px;
+}
+.can-link-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.can-link-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accentText);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 12px;
+}
+@media (max-width: 920px) {
+  .can-link-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .can-link-diff-layout {
+    grid-template-columns: 1fr;
+  }
+  .can-link-matrix table,
+  .can-link-matrix tbody,
+  .can-link-matrix tbody tr {
+    display: block;
+    min-width: 0;
+  }
+  .can-link-matrix thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .can-link-matrix tbody tr {
+    padding: 9px;
+    border: 1px solid var(--line);
+    margin-bottom: 7px;
+  }
+  .can-link-matrix :is(th, td) {
+    display: block;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+  }
+  .can-link-matrix td:first-of-type {
+    margin: 4px 0;
+    color: var(--accentText);
+  }
+}
+@media (max-width: 390px) {
+  .can-link-fields {
+    grid-template-columns: 1fr;
+  }
+}
