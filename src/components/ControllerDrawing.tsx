@@ -97,6 +97,48 @@ function Port({
     </g>
   )
 }
+// Use the same solids for the visible sockets and their interactive outlines.
+const bridge = { x: 15, y: 90, w: 17, d: 15, h: 12, pins: 4 }
+const can = Array.from({ length: 5 }, (_, i) => ({ x: 83 + i * 24, y: 91, w: 13, d: 16, h: 10 }))
+const smart = Array.from({ length: 6 }, (_, i) => ({
+  x: 14 + i * 12.4,
+  y: 13,
+  w: 9.5,
+  d: 13,
+  h: 9,
+  pins: 3,
+}))
+const usb = Array.from({ length: 4 }, (_, i) => ({
+  x: 111 + i * 14,
+  y: 11,
+  w: 9.5,
+  d: 21,
+  h: 16,
+  pins: 1,
+  metal: true,
+}))
+const fourPin = [184, 201].map((x) => ({ x, y: 11, w: 13, d: 16, h: 10, pins: 4 }))
+const ethernet = { x: 197, y: 46, w: 23, d: 25, h: 17, pins: 8, metal: true }
+const compute = { x: 29, y: 46, w: 45, d: 26, h: 2 }
+const regions = [
+  { label: 'Power / Bridge', sockets: [bridge] },
+  { label: 'CAN', sockets: can },
+  { label: 'Smart I/O', sockets: smart },
+  { label: 'Ethernet', sockets: [ethernet] },
+  { label: 'USB / I²C', sockets: [...usb, ...fourPin] },
+  { label: 'Compute', sockets: [compute] },
+]
+function silhouette({ x, y, w, d, h }: typeof compute) {
+  const z = 24 + h
+  return points(
+    [x, y, z],
+    [x, y + d, z],
+    [x + w, y + d, z],
+    [x + w, y + d, 24],
+    [x + w, y, 24],
+    [x, y, 24],
+  )
+}
 export default function ControllerDrawing({
   onInspect,
   selected,
@@ -138,11 +180,11 @@ export default function ControllerDrawing({
             </g>
           )
         })}
-        <Port x={15} y={90} w={17} d={15} h={12} pins={4} />
+        <Port {...bridge} />
         <Port x={39} y={95} w={15} d={7} h={4} />
-        {Array.from({ length: 5 }, (_, i) => (
+        {can.map((socket, i) => (
           <g key={i}>
-            <Port x={83 + i * 24} y={91} w={13} d={16} h={10} />
+            <Port {...socket} />
             <TopText x={87 + i * 24} y={84} size={5}>
               {i}
             </TopText>
@@ -157,7 +199,7 @@ export default function ControllerDrawing({
         <TopText x={124} y={77} size={5}>
           CAN BUS
         </TopText>
-        <Solid x={29} y={46} w={45} d={26} z={24} h={2} fill="#111511" />
+        <Solid {...compute} z={24} fill="#111511" />
         <Solid x={32} y={49} w={39} d={20} z={26} h={0} fill="#222a24" edge="#677469" />
         {[50, 56, 62].map((y) => {
           const [a, b] = project([19, y, 25])
@@ -169,37 +211,44 @@ export default function ControllerDrawing({
         <TopText x={89} y={43} size={13} fill="#d6ddd4">
           SYSTEMCORE
         </TopText>
-        {Array.from({ length: 6 }, (_, i) => (
-          <Port key={i} x={14 + i * 12.4} y={13} w={9.5} d={13} h={9} pins={3} />
+        {smart.map((socket) => (
+          <Port key={socket.x} {...socket} />
         ))}
         <TopText x={33} y={32} size={4.5}>
           SMART I/O
         </TopText>
-        {Array.from({ length: 4 }, (_, i) => (
-          <Port key={i} x={111 + i * 14} y={11} w={9.5} d={21} h={16} pins={1} metal />
+        {usb.map((socket) => (
+          <Port key={socket.x} {...socket} />
         ))}
         <TopText x={123} y={38} size={5}>
           USB
         </TopText>
-        <Port x={184} y={11} w={13} d={16} h={10} pins={4} />
-        <Port x={201} y={11} w={13} d={16} h={10} pins={4} />
-        <Port x={197} y={46} w={23} d={25} h={17} pins={8} metal />
+        {fourPin.map((socket) => (
+          <Port key={socket.x} {...socket} />
+        ))}
+        <Port {...ethernet} />
         {Array.from({ length: 16 }, (_, i) => {
           const [a, b] = project([12 + i * 13, 0, 15])
           return <path key={i} d={`M${a} ${b}l0 4`} stroke="#8b938a" strokeWidth=".7" />
         })}
       </g>
       <g stroke="#ec5157" strokeWidth="1" fill="none">
-        <path d="M295 88l25-31h42M150 131l-30 44H72M367 148l22 18h44" />
+        <path d="M295 88l25-31h42M154 105l-34 70H72M350 124l39 42h44" />
         {[
           [295, 88],
-          [150, 131],
-          [367, 148],
+          [154, 105],
+          [350, 124],
         ].map(([x, y]) => (
           <circle key={x} cx={x} cy={y} r="2" fill="#e35359" />
         ))}
       </g>
-      <g fontSize="8" letterSpacing="1.2" fontFamily="monospace" fill="#d6d8d1">
+      <g
+        className="controller-callouts"
+        fontSize="8"
+        letterSpacing="1.2"
+        fontFamily="monospace"
+        fill="#d6d8d1"
+      >
         <text x="327" y="51">
           CAN BUS
         </text>
@@ -211,21 +260,9 @@ export default function ControllerDrawing({
         </text>
       </g>
       {onInspect &&
-        [
-          { index: 0, x: 146, y: 69, w: 29, h: 24, label: 'Power / Bridge' },
-          { index: 1, x: 224, y: 67, w: 116, h: 36, label: 'CAN' },
-          { index: 2, x: 102, y: 102, w: 91, h: 34, label: 'Smart I/O' },
-          { index: 3, x: 317, y: 123, w: 52, h: 38, label: 'Ethernet' },
-          { index: 4, x: 209, y: 119, w: 75, h: 30, label: 'USB / I²C' },
-          { index: 5, x: 206, y: 97, w: 83, h: 20, label: 'Compute' },
-        ].map(({ index, x, y, w, h, label }) => (
-          <rect
-            key={index}
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx="2"
+        regions.map(({ label, sockets }, index) => (
+          <g
+            key={label}
             fill="transparent"
             className="port-hotspot"
             stroke={selected === index ? '#f86568' : 'transparent'}
@@ -243,7 +280,10 @@ export default function ControllerDrawing({
             }}
           >
             <title>{label}</title>
-          </rect>
+            {sockets.map((socket) => (
+              <polygon key={socket.x} points={silhouette(socket)} />
+            ))}
+          </g>
         ))}
     </svg>
   )

@@ -12,7 +12,11 @@ export type DeviceKind =
   | 'vision'
   | 'cancoder'
   | 'pigeon2'
-export type Signal = 'positive' | 'negative' | 'high' | 'low'
+  | 'neo'
+  | 'neo550'
+  | 'camera'
+export type Signal =
+  'positive' | 'negative' | 'high' | 'low' | 'phaseA' | 'phaseB' | 'phaseC' | 'encoder'
 export interface Terminal {
   id: string
   label: string
@@ -27,8 +31,10 @@ export interface Device {
   y: number
   canId: number
   loadA: number
+  mk5i?: { id: string; role: 'drive' | 'steer' | 'encoder' }
 }
 export interface Wire {
+  route?: { x: number; y: number }[]
   id: string
   a: string
   b: string

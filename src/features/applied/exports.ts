@@ -1,7 +1,8 @@
+import { routingObstacles, routeWire, svgWirePath, type Point } from '../simulators/wireRouting'
 import { architectureProfiles, hardwareProfiles } from '../../hardware/profiles'
 import { reviewRules, type Edition } from '../../engine/rules/season'
-import { simulate, terminals } from '../../engine'
-import type { BenchWire } from '../simulators/benchModel'
+import { simulate } from '../../engine'
+import { diagramTerminals, type BenchWire } from '../simulators/benchModel'
 import type { Project, Signal } from '../../types/contracts'
 
 export function download(name: string, type: string, body: string) {
@@ -92,16 +93,20 @@ export function schematicSvg(project: Project) {
   const styles: Record<Signal, { color: string; dash: string }> = {
     positive: { color: '#aa2630', dash: '' },
     negative: { color: '#353e46', dash: '3 3' },
+    phaseA: { color: '#9b3827', dash: '' },
+    phaseB: { color: '#566574', dash: '6 2' },
+    phaseC: { color: '#65726c', dash: '8 2 2 2' },
+    encoder: { color: '#76469a', dash: '4 3' },
     high: { color: '#875900', dash: '7 3' },
     low: { color: '#177353', dash: '8 3 2 3' },
   }
   const points = new Map<string, Endpoint>()
   const boxes = project.devices.map((d) => {
-    const ports = terminals(d, project.architecture)
+    const ports = diagramTerminals(d, project.architecture)
     const rows = { '-1': 0, '1': 0 }
     const width = Math.max(175, d.name.length * 7.2 + 15)
-    for (const port of ports) {
-      const side = port.signal === 'positive' || port.signal === 'high' ? -1 : 1
+    for (const [index, port] of ports.entries()) {
+      const side = index % 2 === 0 ? -1 : 1
       const row = rows[side]++
       points.set(d.id + ':' + port.id, {
         side,
@@ -112,27 +117,44 @@ export function schematicSvg(project: Project) {
     }
     return { ...d, ports, width, height: 47 + 15 * Math.max(rows['1'], rows['-1']) }
   })
-  const minX = Math.min(0, ...boxes.map((b) => b.x)) - 95
-  const minY = Math.min(0, ...boxes.map((b) => b.y)) - 55
-  const maxX = Math.max(240, ...boxes.map((b) => b.x + b.width)) + 95
-  const maxY = Math.max(150, ...boxes.map((b) => b.y + b.height)) + 25
+  const routed: Point[] = []
+  const obstacles = boxes.map((b) => ({
+    id: b.id,
+    left: b.x,
+    top: b.y,
+    right: b.x + b.width,
+    bottom: b.y + b.height,
+  }))
+  const lanes = Array.from({ length: 5 }, (_, i) => routingObstacles(obstacles, i))
   const wires = project.wires
     .map((w, i) => {
       const a = points.get(w.a),
         b = points.get(w.b)
       if (!a || !b) return ''
-      const clearance = 12 + (i % 10) * 4
-      const leadA = a.x + a.side * clearance,
-        leadB = b.x + b.side * clearance
-      const track = a.y === b.y ? a.y - clearance : (a.y + b.y) / 2
-      const path =
-        a.side === b.side
-          ? `M${a.x} ${a.y} H${a.side === -1 ? Math.min(leadA, leadB) : Math.max(leadA, leadB)} V${b.y} H${b.x}`
-          : `M${a.x} ${a.y} H${leadA} V${track} H${leadB} V${b.y} H${b.x}`
+      const contact = (point: Endpoint, address: string) => ({
+        ...point,
+        device: address.split(':')[0],
+        side: point.side === 1 ? ('right' as const) : ('left' as const),
+      })
+      const result = routeWire(
+        contact(a, w.a),
+        contact(b, w.b),
+        obstacles,
+        w.route,
+        lanes[i % lanes.length],
+      )
+      routed.push(...result.points)
+      const path = svgWirePath(result.points)
       const style = styles[a.signal]
       return `<path d="${path}" fill="none" stroke="${style.color}" stroke-dasharray="${style.dash}" stroke-width="1.5"><title>${escapeXml(w.id + ' · ' + w.a + ' to ' + w.b)}</title></path>`
     })
     .join('')
+  const minX = routed.reduce((v, p) => Math.min(v, p.x), Math.min(0, ...boxes.map((b) => b.x))) - 95
+  const minY = routed.reduce((v, p) => Math.min(v, p.y), Math.min(0, ...boxes.map((b) => b.y))) - 55
+  const maxX =
+    routed.reduce((v, p) => Math.max(v, p.x), Math.max(240, ...boxes.map((b) => b.x + b.width))) + 95
+  const maxY =
+    routed.reduce((v, p) => Math.max(v, p.y), Math.max(150, ...boxes.map((b) => b.y + b.height))) + 25
   const nodes = boxes
     .map((b) => {
       const labels = b.ports

@@ -32,6 +32,10 @@ export function isPower(signal: Signal): boolean {
   return signal === 'positive' || signal === 'negative'
 }
 
+export function isCAN(signal: Signal): boolean {
+  return signal === 'high' || signal === 'low'
+}
+
 export function graphProject(project: ElectricalProject, findings: Finding[]) {
   const nodes = new Map<string, Terminal>()
   for (const device of project.devices) {
@@ -50,11 +54,15 @@ export function graphProject(project: ElectricalProject, findings: Finding[]) {
       })
       continue
     }
-    if (isPower(a.signal) !== isPower(b.signal)) {
+    if (
+      a.signal !== b.signal &&
+      !(isPower(a.signal) && isPower(b.signal)) &&
+      !(isCAN(a.signal) && isCAN(b.signal))
+    ) {
       findings.push({
         code: 'mixed-signal',
         severity: 'error',
-        message: `${wire.a} connects DC power to CAN at ${wire.b}.`,
+        message: `${wire.a} connects incompatible signals at ${wire.b}.`,
       })
     }
     conductors.push({

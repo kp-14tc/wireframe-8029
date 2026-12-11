@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Route, Routes, NavLink, Link, useLocation } from 'react-router'
 import {
   Activity,
@@ -21,8 +21,7 @@ import Overview, { SimulatorDirectory } from './Overview'
 import { readStored, useStorageLimited, writeStored } from './storage'
 import { benches } from './tools'
 import OfflinePanel from './OfflinePanel'
-import { LessonNote, SavedNotes } from './StudyNotes'
-import { lessons } from '../content'
+import { SavedNotes } from './StudyNotes'
 import '../styles/learning.css'
 const LearnPage = lazy(() =>
   import('../features/learning/LearnPage').then((m) => ({ default: m.LearnPage })),
@@ -146,16 +145,13 @@ export default function App() {
     () => readStored<boolean>('sidebar-collapsed', false) === true,
   )
   const limited = useStorageLimited()
-  const lesson = pathname.startsWith('/learn/')
-    ? lessons.find((l) => l.id === pathname.split('/')[2])
-    : undefined
   const current = navigation
     .flatMap((n) => n.links)
     .find((n) => (n.path === '/' ? pathname === '/' : pathname.startsWith(n.path)))
   const toolTitle = pathname.startsWith('/simulators/')
     ? benches.find((b) => b.id === pathname.split('/')[2])?.title
     : null
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
   useEffect(() => {
@@ -196,8 +192,18 @@ export default function App() {
             <X size={16} />
           </button>
         )}
-        <Link className="brand" aria-label="Wireframe 8029 Electrical Systems home" to="/" onClick={() => setOpen(false)}>
-          <img src={theme === 'light' ? '/assets/wf-8029-light-theme.png' : '/assets/wf-8029-transparent.png'} alt="" />
+        <Link
+          className="brand"
+          aria-label={collapsed && !narrow ? 'Wireframe 8029 Electrical Systems home' : undefined}
+          to="/"
+          onClick={() => setOpen(false)}
+        >
+          <img
+            src={
+              theme === 'light' ? '/assets/wf-8029-light-theme.png' : '/assets/wf-8029-transparent.png'
+            }
+            alt=""
+          />
           <span>
             Wireframe <b>8029</b>
             <small>ELECTRICAL SYSTEMS</small>
@@ -320,7 +326,6 @@ export default function App() {
                 }
               />
             </Routes>
-            {lesson && <LessonNote key={lesson.id} id={lesson.id} />}{' '}
             {pathname === '/progress' && <SavedNotes />}
           </Suspense>
         </main>

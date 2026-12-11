@@ -4,6 +4,7 @@ import { Link, NavLink, useParams, useSearchParams } from 'react-router'
 import { readStored, writeStored } from '../../app/storage'
 import { benches } from '../../app/tools'
 import { simulate } from '../../engine'
+import { competitionProject } from '../applied/capstoneModel'
 import { makeReferenceBench, validateProject } from './benchModel'
 import { CanAnalysis, LogAnalysis, PowerAnalysis } from './BenchAnalysis'
 import { useProjectHistory } from './useProjectHistory'
@@ -44,7 +45,9 @@ function CircuitSimulator({ tool, workspace }: { tool: CoreTool; workspace: Work
   const history = useProjectHistory(
     () =>
       validateProject(readStored<unknown>(keys.draft, null)) ??
-      makeReferenceBench(workspace === 'migration' ? 'rio2' : 'systemcore'),
+      (workspace === 'capstone'
+        ? competitionProject()
+        : makeReferenceBench(workspace === 'migration' ? 'rio2' : 'systemcore')),
   )
   const { project } = history
   const simulation = useMemo(() => simulate(project), [project])

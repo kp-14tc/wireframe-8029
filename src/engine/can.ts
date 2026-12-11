@@ -2,7 +2,7 @@ import type { DeviceState, Finding } from '../types/contracts'
 import { architectureProfiles, hardwareProfiles } from '../hardware/profiles'
 import {
   adjacency,
-  isPower,
+  isCAN,
   nonNegative,
   reachable,
   resistanceBetween,
@@ -42,7 +42,7 @@ export function canTermination(project: ElectricalProject): Resistor[] {
 }
 
 export function canConductors(conductors: Conductor[]): Conductor[] {
-  return conductors.filter((edge) => !isPower(edge.aSignal) && !isPower(edge.bSignal))
+  return conductors.filter((edge) => isCAN(edge.aSignal) && isCAN(edge.bSignal))
 }
 
 export function analyzeCAN(
@@ -125,7 +125,7 @@ export function analyzeCAN(
     const bridges = roots.some((other) => other !== root && (highs.has(other.a) || lows.has(other.b)))
     const mixed = conductors.some(
       (edge) =>
-        isPower(edge.aSignal) !== isPower(edge.bSignal) &&
+        isCAN(edge.aSignal) !== isCAN(edge.bSignal) &&
         [edge.a, edge.b].some((node) => highPhysical.has(node) || lowPhysical.has(node)),
     )
     const badPair = canWires.some(

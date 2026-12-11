@@ -749,6 +749,9 @@ export function HarnessLab() {
             </button>
           </div>
           <ContactDiagram condition={condition} view={diagramView} guided={!assessment} />
+          <Link className="sim-source" to="/learn/harness-inspection#demonstrations">
+            Watch harness demonstrations and compare samples →
+          </Link>
           <HarnessIdentification />
           {!assessment && (
             <p className="sim-muted">

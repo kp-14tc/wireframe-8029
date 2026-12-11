@@ -1,3 +1,4 @@
+import { blocksCommissioning } from '../../engine/commissioning'
 import { simulate } from '../../engine'
 import { validateProject } from '../simulators/benchModel'
 
@@ -45,13 +46,6 @@ export function gradeWiringAssessment(input: unknown): { criterion: string; pass
     branches.every((channel) => channel !== undefined) && new Set(branches).size === 3
   const discoveredOn = (device: typeof spark, bus: number) =>
     Boolean(device && result.states[device.id]?.discovered && result.states[device.id].bus === bus)
-  const invalidPowerWarnings = new Set([
-    'breaker-bypass',
-    'branch-overload',
-    'branch-protection',
-    'pdh-terminal-gauge',
-    'main-overload',
-  ])
 
   return [
     {
@@ -78,9 +72,7 @@ export function gradeWiringAssessment(input: unknown): { criterion: string; pass
     },
     {
       criterion: 'Model reports no errors or invalid power protection.',
-      passed: !result.findings.some(
-        (item) => item.severity === 'error' || invalidPowerWarnings.has(item.code),
-      ),
+      passed: !result.findings.some(blocksCommissioning),
     },
   ]
 }

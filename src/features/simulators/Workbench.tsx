@@ -14,7 +14,7 @@ import {
 import { readStored, writeStored } from '../../app/storage'
 import { architectureLabels, makeDevice, makeProject } from '../../engine'
 import type { ElectricalSimulation } from '../../engine'
-import type { Architecture, DeviceKind, Project } from '../../types/contracts'
+import type { Architecture, Project } from '../../types/contracts'
 import {
   appendWire,
   canConnect,
@@ -26,8 +26,9 @@ import {
   validateProject,
 } from './benchModel'
 import { HardwareLibrary, Inspector } from './WorkbenchPanels'
+import { makeMk5i, movedPositions, type LibraryKind } from './swerveModule'
 import WorkbenchCanvas from './WorkbenchCanvas'
-import type { BenchSelection, ViewFilter } from './WorkbenchCanvas'
+import type { BenchSelection, ComponentView, ViewFilter } from './WorkbenchCanvas'
 import type { ProjectHistory } from './useProjectHistory'
 
 const snapshotKey = 'workbench-snapshots'
@@ -64,6 +65,10 @@ export function Workbench({
   const { project, update } = history
   const [selection, setSelection] = useState<BenchSelection>(null)
   const [filter, setFilter] = useState<ViewFilter>(initialFilter)
+  const [view, setView] = useState<ComponentView>(() =>
+    readStored<unknown>('component-view', 'schematic') === 'realistic' ? 'realistic' : 'schematic',
+  )
+  const [wide, setWide] = useState(false)
   const [notice, setNotice] = useState('')
   const [snapshots, setSnapshots] = useState<Project[]>(() =>
     savedProjectKey === 'workbench-saved' && !isCase ? projectSnapshots() : [],
@@ -91,11 +96,23 @@ export function Workbench({
     setNotice(`Saved “${snapshotName(project)}” in this browser.`)
   }
 
-  function addDevice(kind: DeviceKind) {
+  function addDevice(kind: LibraryKind) {
     const id = `${kind}-${crypto.randomUUID()}`
     const layoutIndex = project.devices.length
     const rightmost = Math.max(0, ...project.devices.map((device) => device.x))
-    const device = makeDevice(kind, id, layoutIndex ? rightmost + 200 : 40, 50 + (layoutIndex % 3) * 120)
+    if (kind === 'mk5i') {
+      const members = makeMk5i(project, id, layoutIndex ? rightmost + 278 : 24, 55)
+      if (!members.length) {
+        setNotice('This module needs three available device slots and three free CAN IDs.')
+        return
+      }
+      update((current) => ({ ...current, devices: [...current.devices, ...members] }))
+      setSelection({ type: 'device', id: members[0].id })
+      setNotice('')
+      updateCanvas()
+      return
+    }
+    const device = makeDevice(kind, id, layoutIndex ? rightmost + 278 : 40, 50 + (layoutIndex % 3) * 120)
     if (kind === 'controller') device.name = architectureLabels[project.architecture]
     update((current) => ({ ...current, devices: [...current.devices, device] }))
     setSelection({ type: 'device', id })
@@ -313,17 +330,32 @@ export function Workbench({
           <Check size={15} aria-hidden /> {notice}
         </div>
       )}
-      <div className="sim-workbench-grid">
+      <div className={'sim-workbench-grid' + (wide ? ' sim-wide-board' : '')}>
         <HardwareLibrary project={project} onAdd={addDevice} onSelect={setSelection} />
         <div className="sim-canvas-wrap">
           <div className="sim-canvas-top">
-            <span className="sim-group-label">Terminal schematic</span>
+            <div role="group" aria-label="Component view">
+              {(['schematic', 'realistic'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  className="sim-view-button"
+                  aria-pressed={view === mode}
+                  onClick={() => {
+                    setView(mode)
+                    writeStored('component-view', mode)
+                  }}
+                >
+                  {mode === 'schematic' ? 'Schematic' : 'Realistic'}
+                </button>
+              ))}
+            </div>
             <div role="group" aria-label="Conductor visibility">
               {(
                 [
                   ['all', 'All'],
                   ['power', 'Power'],
                   ['can', 'CAN'],
+                  ['motor', 'Motor'],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -336,27 +368,39 @@ export function Workbench({
                 </button>
               ))}
             </div>
+            <button className="sim-view-button" aria-pressed={wide} onClick={() => setWide(!wide)}>
+              {wide ? 'Restore layout' : 'Expand canvas'}
+            </button>
           </div>
           <WorkbenchCanvas
             key={canvasRevision}
+            expanded={wide}
             project={project}
             simulation={simulation}
             selection={selection}
             filter={filter}
+            view={view}
             onSelect={setSelection}
             onMove={(id, position) =>
               update((current) => {
                 const device = current.devices.find((item) => item.id === id)
                 if (!device || (device.x === position.x && device.y === position.y)) return current
+                const positions = movedPositions(current.devices, id, position)
                 return {
                   ...current,
                   devices: current.devices.map((item) =>
-                    item.id === id ? { ...item, ...position } : item,
+                    Object.hasOwn(positions, item.id) ? { ...item, ...positions[item.id] } : item,
                   ),
                 }
               })
             }
             onConnect={connect}
+            onRoute={(id, route) =>
+              update((current) => ({
+                ...current,
+                wires: current.wires.map((w) => (w.id === id ? { ...w, route } : w)),
+              }))
+            }
             onReconnect={(id, a, b) => {
               if (!canConnect(project, a, b, id)) return
               update((current) => ({
@@ -365,6 +409,12 @@ export function Workbench({
               }))
             }}
           />
+          {view === 'realistic' && (
+            <small className="sim-portrait-note">
+              Double-click a component for a close-up. Hover over a contact for its name. Select a wire
+              to adjust its route.
+            </small>
+          )}
           <div className="sim-legend" aria-label="Wire legend">
             {Object.entries(signalStyle).map(([signal, style]) => (
               <span key={signal}>
@@ -377,6 +427,7 @@ export function Workbench({
           </div>
         </div>
         <Inspector
+          realistic={view === 'realistic'}
           project={project}
           simulation={simulation}
           selection={selection}

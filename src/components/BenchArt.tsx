@@ -181,16 +181,17 @@ export function BenchArt({ kind }: { kind: ArtKind }) {
         ) : kind === 'wiring' ? (
           <>
             <g fill="none" stroke="currentColor" strokeWidth="1.4">
-              <path d="M56 52h27l12-13h36M56 59h30l12-13h33M153 40h22l13-15h27M153 45h25l12-15h25M153 54h20l16 19h26M153 60h17l16 19h29" />
+              <path d="M43 49H51V36H57 M98 36H117 M43 60H100V54H117 M158 40H174L188 25H211 M158 47H178L191 32H211 M158 56H174L190 73H208 M158 63H170L186 80H208" />
             </g>
-            <Chip x={22} y={42} w={38} h={27} label="BAT" />
-            <Chip x={97} y={28} w={60} h={45} label="PDH" />
-            <Chip x={211} y={16} w={39} h={22} label="CPU" />
-            <Chip x={211} y={65} w={39} h={22} label="MTR" />
+            <Chip x={7} y={42} w={36} h={27} label="BAT" />
+            <Chip x={57} y={26} w={41} h={20} label="MAIN CB" />
+            <Chip x={117} y={28} w={41} h={45} label="PDH" />
+            <Chip x={211} y={16} w={40} h={22} label="CPU" />
+            <Chip x={208} y={65} w={55} h={22} label="MOTOR CTRL" />
             <g fill="currentColor">
               {[36, 44, 53, 62].map((y) => (
                 <g key={y}>
-                  <rect x="94" y={y} width="5" height="3" />
+                  <rect x="114" y={y} width="5" height="3" />
                   <rect x="155" y={y} width="5" height="3" />
                 </g>
               ))}

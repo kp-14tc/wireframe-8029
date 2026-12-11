@@ -90,10 +90,20 @@ export function distributionBranches(device: ElectricalDevice): DistributionBran
   return device.branchBank === 'all' ? branchProfiles : branchProfiles.slice(0, 4)
 }
 
+export const isNeo = (kind: DeviceKind) => kind === 'neo' || kind === 'neo550'
+
+export const motorTerminals: Terminal[] = [
+  { id: 'phase-a', label: 'Phase A', signal: 'phaseA' },
+  { id: 'phase-b', label: 'Phase B', signal: 'phaseB' },
+  { id: 'phase-c', label: 'Phase C', signal: 'phaseC' },
+  { id: 'encoder', label: 'Encoder · 6 pin', signal: 'encoder' },
+]
+
 export function terminals(device: ElectricalDevice, architecture: Architecture): Terminal[] {
   switch (device.kind) {
     case 'battery':
     case 'radio':
+    case 'camera':
     case 'vision':
       return supply
     case 'breaker':
@@ -129,7 +139,11 @@ export function terminals(device: ElectricalDevice, architecture: Architecture):
       ]
     case 'terminator':
       return canPair(1)
+    case 'neo550':
+    case 'neo':
+      return motorTerminals
     case 'spark':
+      return [...supply, ...canPair(1), ...motorTerminals]
     case 'talon':
     case 'cancoder':
     case 'pigeon2':

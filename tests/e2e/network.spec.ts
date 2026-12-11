@@ -31,8 +31,8 @@ test('isolates a broken wired uplink and repairs by connecting two Ethernet port
       exact: true,
     })
     .click()
-  await page.getByRole('button', { name: 'Select VH-109 radio · AUX1', exact: true }).click()
-  await page.getByRole('button', { name: 'Select Unmanaged switch · Port 4', exact: true }).click()
+  await page.getByRole('button', { name: 'Select VH-109 radio · AUX1 Open', exact: true }).click()
+  await page.getByRole('button', { name: 'Select Unmanaged switch · Port 4 Open', exact: true }).click()
   await expect(
     page.getByRole('button', {
       name: 'Disconnect VH-109 radio · AUX1 to Unmanaged switch · Port 4',

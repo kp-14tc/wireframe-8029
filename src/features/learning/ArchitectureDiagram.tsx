@@ -22,7 +22,7 @@ export function ArchitectureDiagram() {
           />
           <path
             className="diagram-return"
-            d="M139 108H393 M527 109H586V84H594 M527 113H577V181H594 M527 121H560V277H594"
+            d="M139 108H393 M527 109H586V84H594 M527 113H577V181H594 M527 121H560V245H594"
           />
           <path className="diagram-data" d="M390 238H415V197H594 M656 139V106" />
           <path className="diagram-can" d="M725 61H746V258H725 M725 68H739V266H725" />

@@ -11,6 +11,7 @@ import {
   type Resistor,
 } from './graph'
 import {
+  isNeo,
   distributionBranches,
   isDistribution,
   type ElectricalDevice,
@@ -35,7 +36,7 @@ export function atoTripWindow(currentA: number, ratingA: number): TripWindow | n
 }
 
 export function deviceLoad(device: ElectricalDevice): Resistor | null {
-  if (['battery', 'breaker', 'terminator'].includes(device.kind)) return null
+  if (['battery', 'breaker', 'terminator', 'neo', 'neo550'].includes(device.kind)) return null
   const requestedA = nonNegative(device.loadA)
   const loadA = Math.min(requestedA, nonNegative(device.currentLimitA ?? requestedA, requestedA))
   return loadA > 0 ? { a: `${device.id}:pos`, b: `${device.id}:neg`, ohms: nominalV / loadA } : null
@@ -276,7 +277,12 @@ export function analyzePower(project: ElectricalProject, conductors: Conductor[]
   const currentA = Math.max(0, (batteryV - loadedV) / sourceResistance)
   const states = Object.create(null) as Record<string, DeviceState>
   for (const device of project.devices) {
-    if (device.kind === 'battery' || device.kind === 'breaker' || device.kind === 'terminator') {
+    if (
+      device.kind === 'battery' ||
+      device.kind === 'breaker' ||
+      device.kind === 'terminator' ||
+      isNeo(device.kind)
+    ) {
       const voltage =
         device.id === battery?.id
           ? loadedV

@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { benches } from '../../app/tools'
 import Hardware from './Hardware'
@@ -7,6 +7,8 @@ import Layout from './Layout'
 import Capstone from './Capstone'
 import '../../styles/applied.css'
 export default function Applied({ tool }: { tool: string }) {
+  const [query] = useSearchParams()
+  const capstoneLayout = query.get('project') === 'capstone'
   const info = benches.find((b) => b.id === tool)!
   return (
     <section className="page applied">
@@ -18,7 +20,7 @@ export default function Applied({ tool }: { tool: string }) {
       {tool === 'hardware' ? (
         <Hardware />
       ) : tool === 'layout' ? (
-        <Layout />
+        <Layout key={String(capstoneLayout)} capstone={capstoneLayout} />
       ) : tool === 'migration' ? (
         <Migration />
       ) : (

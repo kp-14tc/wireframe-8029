@@ -7,8 +7,14 @@ const initial: ModuleChoice = {
   controller: 'integrated',
   accessory: 'none',
 }
-export default function ModuleFit() {
-  const [choice, setChoice] = useState(initial)
+export default function ModuleFit({
+  saved = {},
+  onAssign,
+}: {
+  saved?: Partial<Record<ModuleChoice['role'], ModuleChoice>>
+  onAssign?: (choice: ModuleChoice) => void
+}) {
+  const [choice, setChoice] = useState(saved.drive ?? initial)
   const result = evaluateModule(choice)
   function edit<K extends keyof ModuleChoice>(key: K, value: ModuleChoice[K]) {
     setChoice({ ...choice, [key]: value })
@@ -25,7 +31,10 @@ export default function ModuleFit() {
           Module position
           <select
             value={choice.role}
-            onChange={(e) => edit('role', e.target.value as ModuleChoice['role'])}
+            onChange={(e) => {
+              const role = e.target.value as ModuleChoice['role']
+              setChoice(saved[role] ?? { ...initial, role })
+            }}
           >
             <option value="drive">Drive</option>
             <option value="steer">Steering</option>
@@ -76,6 +85,18 @@ export default function ModuleFit() {
           </select>
         </label>
       </div>
+      {onAssign && (
+        <div className="button-row">
+          <button className="btn" onClick={() => onAssign(choice)}>
+            Assign {choice.role} hardware
+          </button>
+          <span>
+            {saved[choice.role]
+              ? 'Assigned: ' + saved[choice.role]?.motor + ' / ' + saved[choice.role]?.controller
+              : 'No assignment yet'}
+          </span>
+        </div>
+      )}
       <div aria-live="polite">
         <p>
           <b>Mechanical fit</b> ·{' '}

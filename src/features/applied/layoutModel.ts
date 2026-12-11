@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { hardwareProfiles } from '../../hardware/profiles'
 import type { DeviceKind, Project } from '../../types/contracts'
 export interface Placement {
@@ -15,6 +16,9 @@ const footprints: Record<DeviceKind, [number, number]> = {
   cancoder: [40, 40],
   pigeon2: [45, 45],
   vision: [80, 48],
+  neo: [65, 60],
+  neo550: [56, 35],
+  camera: [65, 45],
   radio: [120, 65],
   battery: [180, 80],
   breaker: [75, 44],
@@ -68,4 +72,29 @@ export function analyzeBoard(p: Project, board: Board) {
     return a && b ? [{ id: w.id, a, b, mm: Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) }] : []
   })
   return { boxes, findings, routes, length: routes.reduce((sum, r) => sum + r.mm, 0) }
+}
+
+const position = z.object({
+  x: z.number(),
+  y: z.number(),
+  angle: z.union([z.literal(0), z.literal(90)]),
+})
+export const boardSchema = z.object({
+  width: z.number().min(100).max(3000),
+  height: z.number().min(100).max(3000),
+  clearance: z.number().min(0).max(100),
+  placements: z.record(z.string(), position),
+})
+
+export function layoutKey(project: Project, capstone = false) {
+  return (
+    (capstone ? 'capstone-' : '') +
+    'layout-' +
+    project.architecture +
+    '-' +
+    project.devices
+      .map((d) => d.id + ':' + d.kind)
+      .sort()
+      .join('|')
+  )
 }

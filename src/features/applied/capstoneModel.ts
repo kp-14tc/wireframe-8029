@@ -1,3 +1,4 @@
+import { blocksCommissioning } from '../../engine/commissioning'
 import { makeDevice, makeProject, simulate } from '../../engine'
 import type { ElectricalProject } from '../../engine/model'
 import type { DeviceKind, Project, Wire } from '../../types/contracts'
@@ -101,8 +102,7 @@ export function competitionProject(faulted = true): ElectricalProject {
   }
   return p
 }
-export function acceptance(p: Project) {
-  const simulated = simulate(p)
+export function acceptance(p: Project, simulated = simulate(p)) {
   const present = actuators.every((a) => p.devices.some((d) => d.id === a.id && d.kind === a.kind))
   const pdh = p.devices.find((d) => d.kind === 'pdh')
   function attached(address: string) {
@@ -170,14 +170,16 @@ export function acceptance(p: Project) {
       pass:
         p.devices.some((d) => d.kind === 'breaker') &&
         !!pdh &&
-        !simulated.findings.some((f) => f.code === 'breaker-bypass') &&
+        !simulated.findings.some(
+          (f) => f.code === 'breaker-bypass' || f.code === 'pdh-terminal-gauge',
+        ) &&
         simulated.branches.every(
           (b) => b.ratingA > 0 && b.ratingA <= b.maxRatingA && b.currentA <= b.ratingA,
         ),
     },
     {
-      label: 'No modeled electrical errors',
-      pass: !simulated.findings.some((f) => f.severity === 'error'),
+      label: 'Electrical checks pass, including terminal gauge and branch protection',
+      pass: !simulated.findings.some(blocksCommissioning),
     },
   ]
 }

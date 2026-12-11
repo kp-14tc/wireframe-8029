@@ -625,6 +625,9 @@ const coreLessons: CourseLesson[] = [
     sources: [
       'spark',
       'talon',
+      'kraken-wiring',
+      'kraken-mounting',
+      'phoenix-config',
       'neo-11-specs',
       'neo-550-specs',
       'rev-controller-pairings',

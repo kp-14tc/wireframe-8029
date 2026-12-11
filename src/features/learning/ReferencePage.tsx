@@ -1,7 +1,9 @@
 import { ReferenceBookmark } from '../../app/StudyNotes'
-import { useState } from 'react'
 import { ArrowRight, LibraryBig, Search, SquareArrowOutUpRight } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { practicalVideos } from '../../content/practicalVideos'
+import { findDocs, findTutorials, findVideos, queryWords } from '../../content/resourceSearch'
+import { PracticalVideos } from './PracticalVideos'
 import { lessons, sources } from '../../content'
 
 type Source = (typeof sources)[number]
@@ -39,27 +41,46 @@ const definitions = [
   },
 ]
 
+const types = {
+  all: 'All resources',
+  tutorials: 'Tutorials',
+  docs: 'Official docs',
+  videos: 'Practical videos',
+} as const
+type ResourceType = keyof typeof types
+
+function countLabel(count: number, noun: string) {
+  return count + ' ' + noun + (count === 1 ? '' : 's')
+}
+
 export function ReferencePage() {
-  const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState<Partial<Record<(typeof fields)[number]['field'], string>>>({})
-  const search = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const matching = sources.filter((source) => {
-    const text = [
-      source.title,
-      source.org,
-      source.product,
-      source.topic,
-      source.architecture,
-      source.revision,
-      ...source.claims,
-    ]
-      .join(' ')
-      .toLowerCase()
-    return (
-      search.every((word) => text.includes(word)) &&
-      fields.every(({ field }) => !filters[field] || source[field] === filters[field])
-    )
-  })
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('type') ?? 'all'
+  const type: ResourceType = Object.hasOwn(types, requested) ? (requested as ResourceType) : 'all'
+  const query = params.get('q') ?? ''
+  function update(name: string, value: string, replace = false) {
+    // Consecutive edits may arrive before React Router commits the previous render.
+    const next = new URLSearchParams(window.location.search)
+    if (value) next.set(name, value)
+    else next.delete(name)
+    if (name === 'type') for (const { field } of fields) next.delete(field)
+    setParams(next, { replace, preventScrollReset: true })
+  }
+  const search = queryWords(query)
+  const matching = findDocs(sources, search).filter(
+    (source) =>
+      type !== 'docs' ||
+      fields.every(({ field }) => !params.get(field) || source[field] === params.get(field)),
+  )
+  const featuredIds = ['kraken-wiring', 'pdh-specs', 'spark']
+  const visibleDocs =
+    type === 'all' && !query.trim()
+      ? featuredIds.flatMap((id) => matching.filter((doc) => doc.id === id))
+      : matching.slice(0, type === 'all' ? 3 : undefined)
+  const tutorials = findTutorials(lessons, search)
+  const videos = findVideos(practicalVideos, search)
+  const count = { docs: matching.length, tutorials: tutorials.length, videos: videos.length }
+  const all = type === 'all'
   const formulaMatches = definitions.filter((entry) =>
     search.every((word) =>
       [entry.title, entry.formula, entry.explanation].join(' ').toLowerCase().includes(word),
@@ -72,62 +93,142 @@ export function ReferencePage() {
       </div>
       <h1>Reference Library</h1>
       <p className="subtitle">
-        Find primary documentation by controller, hardware revision, manufacturer, or season.
+        Search tutorials, manufacturer documentation and hands-on demonstrations.
       </p>
-      <section className="panel reference-filters" aria-label="Source filters">
+      <section className="panel reference-filters" aria-label="Resource search">
         <label className="reference-search">
           <Search size={17} />
-          <span className="learning-sr">Search references</span>
+          <span className="learning-sr">Search learning resources</span>
           <input
             type="search"
-            placeholder="Search CAN, Molex, Systemcore…"
+            placeholder="Try “wire a Kraken” or “pin backs out”"
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChange={(e) => update('q', e.target.value, true)}
           />
         </label>
-        <div>
-          {fields.map(({ field, title }) => (
-            <div className="learning-input" key={field}>
-              <label htmlFor={`reference-${field}`}>{title}</label>
-              <select
-                id={`reference-${field}`}
-                value={filters[field] ?? ''}
-                onChange={(event) => {
-                  const value = event.currentTarget.value
-                  setFilters((current) => ({ ...current, [field]: value }))
-                }}
-              >
-                <option value="">All</option>
-                {[...new Set(sources.map((source) => source[field]).filter(Boolean))]
-                  .sort()
-                  .map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          ))}
-        </div>
-        <div className="reference-result">
-          <p role="status">
-            {matching.length} reference{matching.length === 1 ? '' : 's'}
-          </p>
-          {(query || Object.values(filters).some(Boolean)) && (
+        <nav className="resource-types" aria-label="Resource type">
+          {(Object.keys(types) as ResourceType[]).map((key) => (
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                setQuery('')
-                setFilters({})
-              }}
+              key={key}
+              aria-pressed={type === key}
+              onClick={() => update('type', key === 'all' ? '' : key)}
+            >
+              {types[key]}
+            </button>
+          ))}
+        </nav>
+        {type === 'docs' && (
+          <div>
+            {fields.map(({ field, title }) => (
+              <div className="learning-input" key={field}>
+                <label htmlFor={`reference-${field}`}>{title}</label>
+                <select
+                  id={`reference-${field}`}
+                  value={params.get(field) ?? ''}
+                  onChange={(e) => update(field, e.currentTarget.value)}
+                >
+                  <option value="">All</option>
+                  {[...new Set(sources.map((source) => source[field]).filter(Boolean))]
+                    .sort()
+                    .map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="reference-result">
+          <p role="status">
+            {all
+              ? [
+                  countLabel(count.tutorials, 'tutorial'),
+                  countLabel(count.docs, 'document'),
+                  countLabel(count.videos, 'video'),
+                ].join(' · ')
+              : type === 'docs'
+                ? `${count.docs} reference${count.docs === 1 ? '' : 's'}`
+                : countLabel(count[type], type === 'tutorials' ? 'tutorial' : 'video')}
+          </p>
+          {(query || fields.some(({ field }) => params.has(field))) && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setParams(type === 'all' ? {} : { type })}
             >
               Clear filters
             </button>
           )}
         </div>
       </section>
-      {!Object.values(filters).some(Boolean) && formulaMatches.length > 0 && (
+      {(all || type === 'tutorials') && tutorials.length > 0 && (
+        <section className="resource-section">
+          <header>
+            <h2>Tutorials</h2>
+            {all && tutorials.length > 3 && (
+              <button className="btn" onClick={() => update('type', 'tutorials')}>
+                All {tutorials.length} tutorials →
+              </button>
+            )}
+          </header>
+          <div className="tutorial-results">
+            {tutorials.slice(0, all ? 3 : undefined).map(({ lesson, section }) => (
+              <article className="panel tutorial-result" key={lesson.id}>
+                <span className="resource-meta">
+                  Unit {lesson.unit} · {lesson.minutes} min
+                </span>
+                <h3>
+                  <Link to={'/learn/' + lesson.id}>{lesson.title}</Link>
+                </h3>
+                <p>{lesson.goal}</p>
+                {section && (
+                  <Link
+                    className="source-link"
+                    to={'/learn/' + lesson.id + '#section-' + (section.index + 1)}
+                  >
+                    {section.title} →
+                  </Link>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {(all || type === 'docs') && matching.length > 0 && (
+        <section className="resource-section">
+          <header>
+            <h2>Official docs</h2>
+            {all && matching.length > 3 && (
+              <button className="btn" onClick={() => update('type', 'docs')}>
+                All {matching.length} documents →
+              </button>
+            )}
+          </header>
+          <div className="reference-results">
+            {visibleDocs.map((source) => (
+              <SourceCard key={source.id} source={source} />
+            ))}
+          </div>
+        </section>
+      )}
+      {(all || type === 'videos') && videos.length > 0 && (
+        <section className="resource-section">
+          <header>
+            <h2>Practical videos</h2>
+            {all && videos.length > 2 && (
+              <button className="btn" onClick={() => update('type', 'videos')}>
+                All {videos.length} videos →
+              </button>
+            )}
+          </header>
+          <PracticalVideos videos={videos.slice(0, all ? 2 : undefined)} />
+        </section>
+      )}
+      {all && formulaMatches.length > 0 && (
         <section aria-labelledby="formula-title" className="reference-formulas">
           <h2 id="formula-title">Formulas</h2>
           <div>
@@ -149,16 +250,12 @@ export function ReferencePage() {
           </div>
         </section>
       )}
-      {matching.length ? (
-        <div className="reference-results">
-          {matching.map((source) => (
-            <SourceCard key={source.id} source={source} />
-          ))}
-        </div>
-      ) : (
+      {(all
+        ? !matching.length && !tutorials.length && !videos.length && !formulaMatches.length
+        : !count[type]) && (
         <div className="panel learning-summary">
-          <h2>No matching sources</h2>
-          <p>Try a different term or clear a filter.</p>
+          <h2>No matching resources</h2>
+          <p>Try a device name, a task, or a shorter search.</p>
         </div>
       )}
     </section>
@@ -173,11 +270,11 @@ function SourceCard({ source }: { source: Source }) {
         <span>{source.topic}</span>
         <span>{source.status}</span>
       </div>
-      <h2>
+      <h3>
         <a href={source.url} target="_blank" rel="noreferrer">
           {source.title} <SquareArrowOutUpRight size={15} />
         </a>
-      </h2>
+      </h3>
       <p className="reference-org">
         {source.org} · {source.product}
       </p>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,7 +9,7 @@ import {
   FlaskConical,
   SquareArrowOutUpRight,
 } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { recordAttempt, useAttempts } from '../../app/storage'
 import { lessons, sources, units, type CourseLesson } from '../../content'
 import {
@@ -22,6 +22,11 @@ import {
   skillRecord,
   type Response,
 } from './assessment'
+import { practicalVideos } from '../../content/practicalVideos'
+import { ContactDiagram } from '../simulators/HarnessInspection'
+import { PracticalVideos } from './PracticalVideos'
+import { LessonNote } from '../../app/StudyNotes'
+import { LessonDiagram } from './LessonDiagram'
 import { ArchitectureDiagram } from './ArchitectureDiagram'
 import { AnswerFeedback, QuestionFields } from './QuestionFields'
 
@@ -57,6 +62,9 @@ export function LearnPage() {
       </p>
       <div className="learning-layout">
         <nav className="panel learning-nav" aria-label="Course units">
+          <Link className="find-tutorials" to="/reference?type=tutorials">
+            Search tutorials →
+          </Link>
           {units.map((item) => {
             const within = lessons.filter((candidate) => candidate.unit === item.id)
             const completed = within.filter((candidate) =>
@@ -102,6 +110,15 @@ function LessonViewer({
   attempts: ReturnType<typeof useAttempts>
 }) {
   const index = lessons.findIndex((item) => item.id === lesson.id)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [hash, lesson.id])
+  const demonstrations = practicalVideos.filter((v) => v.lesson === lesson.id)
   const previous = lessons[index - 1]
   const next = lessons[index + 1]
   const unit = units.find((item) => item.id === lesson.unit)!
@@ -148,13 +165,44 @@ function LessonViewer({
           <h3>Engineering problem</h3>
           <p>{lesson.problem}</p>
         </div>
-        {lesson.diagram === 'architecture' && <ArchitectureDiagram />}
-        {lesson.sections.map((section) => (
-          <section className="lesson-instruction" key={section.title}>
+        {lesson.diagram === 'architecture' ? <ArchitectureDiagram /> : <LessonDiagram lesson={lesson} />}
+        {lesson.sections.map((section, i) => (
+          <section id={'section-' + (i + 1)} className="lesson-instruction" key={section.title}>
             <h3>{section.title}</h3>
             <p>{section.body}</p>
           </section>
         ))}
+        {demonstrations.length > 0 && (
+          <section id="demonstrations" className="lesson-demonstrations">
+            <h2>Practical demonstrations</h2>
+            <PracticalVideos videos={demonstrations} inLesson />
+            {lesson.id === 'harness-inspection' && (
+              <details className="sample-comparison">
+                <summary>Compare three open-barrel crimp samples</summary>
+                <p>
+                  In this training drawing, the inner wings grip the conductor and the rear wings support
+                  the jacket.
+                </p>
+                {(['Seated', 'Insulation under conductor wings', 'Damaged conductor'] as const).map(
+                  (condition, i) => (
+                    <figure key={condition}>
+                      <ContactDiagram condition={condition} guided={false} view="section" />
+                      <figcaption>
+                        {
+                          [
+                            'Reference sample · bare strands under the conductor wings',
+                            'Reject · insulation under the conductor wings',
+                            'Reject · broken strands at the jacket',
+                          ][i]
+                        }
+                      </figcaption>
+                    </figure>
+                  ),
+                )}
+              </details>
+            )}
+          </section>
+        )}
         <section className="lesson-exercise">
           <h3>Guided exercise</h3>
           <p>{lesson.exercise}</p>
@@ -167,6 +215,7 @@ function LessonViewer({
         <p className="lesson-takeaway">
           <strong>Takeaway</strong> {lesson.takeaway}
         </p>
+        <LessonNote key={lesson.id} id={lesson.id} />
         <LessonCheck lesson={lesson} attempts={attempts} />
         <div className="lesson-practice-link">
           <span>Skill level · {skill.level}</span>

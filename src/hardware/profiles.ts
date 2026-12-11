@@ -25,6 +25,10 @@ export const hardwareSources = {
   pdhBreakers: 'https://docs.revrobotics.com/ion-control/pdh/specs/rev-ato-auto-resetting-breakers',
   atoDatasheet: 'https://www.revrobotics.com/content/docs/REV-11-1860-1863-DS.pdf',
   spark: 'https://docs.revrobotics.com/brushless/spark-max/specs',
+  neo550: 'https://docs.revrobotics.com/brushless/neo/550',
+  neo: 'https://docs.revrobotics.com/brushless/neo/v1.1',
+  sparkWiring: 'https://docs.revrobotics.com/brushless/spark-max/gs/wiring',
+  mk5i: 'https://www.swervedrivespecialties.com/products/mk5i-swerve-module',
   sparkCAN: 'https://docs.revrobotics.com/brushless/spark-max/control-interfaces',
   talon: 'https://v6.docs.ctr-electronics.com/en/stable/docs/hardware-reference/talonfx/index.html',
   kraken: 'https://store.ctr-electronics.com/products/kraken-x60',
@@ -247,6 +251,30 @@ export const hardwareProfiles: Record<DeviceKind, HardwareProfile> = {
     description:
       'Magnetic encoder represented as a powered CAN node. The circuit model evaluates discovery without estimating shaft position.',
     sources: ['cancoder', 'cancoderSpecs', 'address'],
+  },
+  neo: {
+    label: 'REV NEO V1.1',
+    manufacturer: 'REV Robotics',
+    nominalLoadA: 0,
+    description:
+      'Sensored brushless motor. Connect A, B, C and the six-pin encoder cable to the same SPARK MAX. The controller carries the simulated branch load.',
+    sources: ['neo', 'sparkWiring'],
+  },
+  neo550: {
+    label: 'REV NEO 550',
+    manufacturer: 'REV Robotics',
+    nominalLoadA: 0,
+    description:
+      'Compact sensored brushless motor. Match the three phases and six-pin encoder cable to one SPARK MAX. Branch draw is set on that controller.',
+    sources: ['neo550', 'sparkWiring'],
+  },
+  camera: {
+    label: 'Generic DC camera',
+    manufacturer: 'Configurable training device',
+    nominalLoadA: 0.3,
+    description:
+      'Externally powered 12 V camera. Set the branch draw for the camera you want to represent. This generic model exposes its DC input only.',
+    sources: [],
   },
   pigeon2: {
     label: 'Pigeon 2.0',

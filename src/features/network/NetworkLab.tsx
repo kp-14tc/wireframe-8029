@@ -115,7 +115,6 @@ function Topology({ project, update }: { project: NetworkState; update: (edit: N
                         className="net-port"
                         key={port}
                         type="button"
-                        aria-label={`Select ${portLabel(port)}`}
                         aria-pressed={selected === port}
                         disabled={plugged}
                         title={
@@ -126,7 +125,8 @@ function Topology({ project, update }: { project: NetworkState; update: (edit: N
                         onClick={() => usePort(port)}
                       >
                         <span className={`net-port-led ${active ? 'up' : ''}`} aria-hidden />
-                        <strong>{label}</strong>
+                        <span className="learning-sr">Select {hardware[id].name} · </span>
+                        <strong>{label}</strong>{' '}
                         <span>{active ? 'Link up' : plugged ? 'Link down' : 'Open'}</span>
                       </button>
                     )
@@ -146,7 +146,7 @@ function Topology({ project, update }: { project: NetworkState; update: (edit: N
               </span>
               <button
                 className="btn"
-                aria-label={`Replace ${portLabel(cable.a)} to ${portLabel(cable.b)} cable`}
+                aria-label={`Replace cable between ${portLabel(cable.a)} and ${portLabel(cable.b)}`}
                 onClick={() => {
                   update((current) => ({
                     ...current,

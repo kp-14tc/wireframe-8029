@@ -878,3 +878,10 @@ small {
   background: var(--bg);
   border: 0;
 }
+
+@media (max-width: 600px) {
+  .controller-callouts {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}

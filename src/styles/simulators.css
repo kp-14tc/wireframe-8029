@@ -416,7 +416,7 @@
 .sim-node {
   width: 182px;
   border: 1.6px solid #577680;
-  border-radius: 7px;
+  border-radius: 2px;
   background: #162428;
   box-shadow: 0 4px 20px #091215;
   color: #e5f3f5;
@@ -999,4 +999,222 @@
   .sim-log-chart {
     height: 280px;
   }
+}
+
+.sim-canvas-top {
+  flex-wrap: wrap;
+}
+/* Artwork sits behind wires. The aligned interactive contact layer sits above both. */
+.sim-flow-realistic {
+  --hardware-width: 214px;
+}
+.sim-flow-realistic .react-flow__viewport-portal {
+  z-index: 0;
+  pointer-events: none;
+}
+.sim-flow-realistic .react-flow__edges {
+  z-index: 1;
+}
+.sim-flow-realistic .react-flow__nodes {
+  position: relative;
+  z-index: 2;
+}
+.sim-physical-node,
+.sim-hardware-portrait {
+  width: var(--hardware-width);
+}
+.sim-physical-node {
+  color: #dae8eb;
+}
+.sim-hardware-portrait {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.sim-hardware-portrait > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sim-hardware-portrait[data-rotated='true'] > svg {
+  transform: rotate(180deg);
+}
+.sim-hardware-face {
+  position: relative;
+  width: 100%;
+}
+.sim-physical-node .sim-node-heading {
+  margin: 1px auto 0;
+  padding: 3px 6px;
+  min-height: 22px;
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid #526a6f;
+  background: #11191ded;
+}
+.sim-hardware-face .sim-socket-handle {
+  right: auto;
+  bottom: auto;
+  min-width: 0;
+  min-height: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid #222b31;
+  border-radius: 0;
+  box-sizing: border-box;
+}
+.sim-socket-handle:focus-visible,
+.sim-socket-handle:hover,
+.sim-socket-handle.connectingfrom,
+.sim-socket-handle.valid {
+  outline: 1.6px solid #e8f5f2;
+  z-index: 3;
+}
+.sim-socket-handle:focus-visible::after,
+.sim-socket-handle:hover::after,
+.sim-socket-handle.connectingfrom::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  padding: 3px 5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  background: #121c20;
+  border: 1px solid #688189;
+  color: #f0fafb;
+  font: 11px/1.2 var(--mono, monospace);
+  pointer-events: none;
+}
+.sim-portrait-note {
+  padding: 0.4rem 0.7rem;
+  color: var(--sim-muted);
+  background: #131a1e;
+  font-size: 0.73rem;
+}
+
+.sim-module-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border: 1px dashed #63767d;
+  background: #2b3c4318;
+}
+.sim-module-frame > span {
+  position: absolute;
+  left: 7px;
+  top: 1px;
+  font: 600 11px/1.3 var(--mono, monospace);
+  color: #c4d2d5;
+}
+.sim-module-frame > svg {
+  width: 100%;
+  height: 100%;
+}
+.sim-flow-schematic .react-flow__viewport-portal {
+  z-index: -1;
+  pointer-events: none;
+}
+
+.sim-flow-realistic {
+  --hardware-width: 218px;
+}
+.sim-flow {
+  height: clamp(480px, 68vh, 720px);
+}
+.sim-physical-node {
+  display: flex;
+  flex-direction: column;
+}
+.sim-physical-node[data-label-side='top'] {
+  flex-direction: column-reverse;
+}
+.sim-physical-node .sim-node-heading {
+  box-sizing: border-box;
+  height: 22px;
+  min-height: 22px;
+  margin: 8px auto 0;
+}
+.sim-physical-node[data-label-side='top'] .sim-node-heading {
+  margin: 0 auto 8px;
+}
+.sim-physical-node .sim-node-heading strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sim-wire-jacket {
+  fill: none;
+  stroke: #080e12;
+  pointer-events: none;
+  stroke-linejoin: round;
+}
+.sim-wire-grip {
+  pointer-events: all;
+  touch-action: none;
+}
+.sim-wire-grip.horizontal {
+  cursor: ns-resize;
+}
+.sim-wire-grip.vertical {
+  cursor: ew-resize;
+}
+.sim-wire-grip.bend {
+  cursor: move;
+}
+.sim-grip-mark {
+  fill: #152328;
+  stroke: #a8f0ff;
+  stroke-width: 1.4;
+}
+.sim-wire-grip:hover .sim-grip-mark,
+.sim-wire-grip:focus-visible .sim-grip-mark {
+  fill: #6addf5;
+  stroke: #fff;
+}
+.sim-wide-board {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sim-wide-board .sim-canvas-wrap {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.sim-wide-board .sim-flow {
+  height: clamp(500px, 76vh, 900px);
+}
+@media (max-width: 620px) {
+  .sim-flow {
+    height: clamp(380px, 58vh, 600px);
+  }
+  .sim-wide-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sim-hardware-face .sim-socket-handle {
+  border: 0;
+}
+.sim-socket-handle.sim-dimmed {
+  background-color: #11181ba3 !important;
+}
+
+.sim-contact-active {
+  outline: 2px solid #ecfcff;
+  outline-offset: 2px;
+  box-shadow: 0 0 7px #60e7ff;
+}
+
+.sim-inspector-portrait {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  border: 1px solid var(--sim-border);
+  background: #151d21;
+}
+.sim-inspector-portrait svg {
+  display: block;
+  width: 100%;
+  height: clamp(140px, 22vh, 230px);
 }

@@ -1,0 +1,146 @@
+import { useState, useSyncExternalStore } from 'react'
+import { Play, ExternalLink } from 'lucide-react'
+import { Link } from 'react-router'
+import { watchUrl, type PracticalVideo } from '../../content/practicalVideos'
+
+function subscribeNetwork(update: () => void) {
+  window.addEventListener('online', update)
+  window.addEventListener('offline', update)
+  return () => {
+    window.removeEventListener('online', update)
+    window.removeEventListener('offline', update)
+  }
+}
+
+function InspectionFigure({ video }: { video: PracticalVideo }) {
+  const seating = video.diagram === 'seat'
+  const stripping = video.diagram === 'strip'
+  const caption = seating
+    ? 'Compare seated depth at the mating face.'
+    : stripping
+      ? 'Inspect strands at the edge of the jacket.'
+      : 'Inspect the conductor at the barrel entrance.'
+  return (
+    <figure className="inspection-sketch">
+      <svg viewBox="0 0 250 72" role="img" aria-label={caption}>
+        {seating ? (
+          <>
+            <path d="M37 22H92V14H157V22H213V59H37Z" fill="#344840" stroke="#b2c2b5" />
+            {[61, 109, 157].map((x, i) => (
+              <g key={x}>
+                <rect x={x} y="30" width="31" height="20" rx="2" fill="#17201c" />
+                <rect
+                  x={x + (i === 1 ? 8 : 3)}
+                  y={i === 1 ? 36 : 32}
+                  width={i === 1 ? 15 : 25}
+                  height={i === 1 ? 9 : 16}
+                  fill={i === 1 ? '#987958' : '#e8bd82'}
+                />
+              </g>
+            ))}
+          </>
+        ) : (
+          <>
+            <rect x="15" y="26" width="91" height="23" rx="3" fill="#5483a0" />
+            {[30, 35, 40, 45].map((y) => (
+              <path key={y} d={`M106 ${y}h73`} stroke="#e6bb87" strokeWidth="2.5" />
+            ))}
+            {!stripping && (
+              <>
+                <path d="M127 24h45l10 7h35v12h-35l-10 7h-45Z" fill="#b3bcb7" stroke="#e7ede9" />
+                <path d="M137 27v20m12-20v20" stroke="#68736c" />
+              </>
+            )}
+            <path d={stripping ? 'M105 23l12-14h29' : 'M124 23l12-14h29'} fill="none" stroke="#ff797d" />
+          </>
+        )}
+      </svg>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  )
+}
+
+export function PracticalVideos({
+  videos,
+  inLesson = false,
+}: {
+  videos: PracticalVideo[]
+  inLesson?: boolean
+}) {
+  const [loaded, setLoaded] = useState<string | null>(null)
+  const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine)
+  return (
+    <div className="practical-grid">
+      {videos.map((video) => {
+        const stamp = Math.floor(video.start / 60) + ':' + String(video.start % 60).padStart(2, '0')
+        const active = online && loaded === video.slug
+        return (
+          <article
+            key={video.slug}
+            id={inLesson ? 'demo-' + video.slug : undefined}
+            className="panel practical-card"
+          >
+            <h3>{video.title}</h3>
+            <p className="resource-meta">
+              {video.equipment} · {video.publisher} · {stamp}
+            </p>
+            <p>{video.prompt}</p>
+            <div className="practical-actions">
+              <button
+                className="btn"
+                disabled={!online}
+                aria-expanded={active}
+                onClick={() => setLoaded(active ? null : video.slug)}
+              >
+                <Play aria-hidden size={14} />
+                {active ? 'Close player' : online ? 'Load video at ' + stamp : 'Video offline'}
+              </button>
+              <a className="source-link" href={watchUrl(video)} target="_blank" rel="noreferrer">
+                Watch on YouTube <ExternalLink size={13} aria-hidden />
+              </a>
+            </div>
+            {active && (
+              <iframe
+                className="practical-player"
+                title={video.title + ' · ' + video.publisher}
+                src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?start=${video.start}&cc_load_policy=1&playsinline=1&autoplay=0`}
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+            )}
+            <details open={inLesson || !online || undefined} className="inspection-checklist">
+              <summary>Bench inspection checklist</summary>
+              {video.diagram && <InspectionFigure video={video} />}
+              <ul>
+                {video.checklist.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <a className="source-link" href={video.guide} target="_blank" rel="noreferrer">
+                {video.guideLabel} ↗
+              </a>
+              {video.slug === 'inspect-powerpole' && (
+                <p>
+                  <a
+                    className="source-link"
+                    href="https://www.youtube.com/watch?v=bnF6INMdT1M&t=255s"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Second inspection example · 4:15 ↗
+                  </a>
+                </p>
+              )}
+            </details>
+            {!inLesson && (
+              <Link className="source-link" to={'/learn/' + video.lesson + '#demo-' + video.slug}>
+                Open related tutorial →
+              </Link>
+            )}
+          </article>
+        )
+      })}
+    </div>
+  )
+}

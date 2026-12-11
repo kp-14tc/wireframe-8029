@@ -1,3 +1,4 @@
+import { HardwarePortrait } from './HardwarePortrait'
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
@@ -13,9 +14,11 @@ import {
 } from 'lucide-react'
 import { architectureLabels, measure, simulate, terminals } from '../../engine'
 import type { ElectricalSimulation } from '../../engine'
-import { isDistribution } from '../../engine/model'
+import { sources as catalog } from '../../content/sources'
+import { documentShortcuts } from '../../content/resourceSearch'
+import { isDistribution, isNeo } from '../../engine/model'
 import { architectureProfiles, hardwareProfiles, hardwareSources } from '../../hardware/profiles'
-import type { DeviceKind, Project } from '../../types/contracts'
+import type { Project } from '../../types/contracts'
 import {
   breakerTripEstimate,
   canConnect,
@@ -28,6 +31,7 @@ import {
   type BenchDevice,
   type BenchWire,
 } from './benchModel'
+import type { LibraryKind } from './swerveModule'
 import { deviceIcons } from './WorkbenchCanvas'
 import type { BenchSelection } from './WorkbenchCanvas'
 
@@ -116,12 +120,21 @@ export function HardwareLibrary({
   onSelect,
 }: {
   project: Project
-  onAdd: (kind: DeviceKind) => void
+  onAdd: (kind: LibraryKind) => void
   onSelect: (selection: BenchSelection) => void
 }) {
   const [query, setQuery] = useState('')
   const normalized = query.trim().toLowerCase()
-  const matching = deviceKinds.filter((item) =>
+  const library = [
+    ...deviceKinds,
+    {
+      kind: 'mk5i' as const,
+      name: 'SDS MK5i swerve module',
+      group: 'Motion',
+      description: 'Grouped drive and steer Kraken X60 motors and an absolute CANcoder',
+    },
+  ]
+  const matching = library.filter((item) =>
     [
       item.name,
       item.group,
@@ -153,7 +166,7 @@ export function HardwareLibrary({
           {matching
             .filter((item) => item.group === group)
             .map((item) => {
-              const Icon = deviceIcons[item.kind]
+              const Icon = item.kind === 'mk5i' ? RotateCw : deviceIcons[item.kind]
               return (
                 <button
                   key={item.kind}
@@ -204,12 +217,14 @@ export function HardwareLibrary({
 }
 
 function DeviceInspector({
+  realistic,
   project,
   device,
   simulation,
   update,
   chooseTerminal,
 }: {
+  realistic: boolean
   project: Project
   device: BenchDevice
   simulation: ElectricalSimulation
@@ -230,6 +245,7 @@ function DeviceInspector({
       devices: current.devices.map((item) => (item.id === device.id ? { ...item, ...changes } : item)),
     }))
   }
+  const docs = documentShortcuts(device.kind, project.architecture)
   const channelValues = simulation.branches.filter((branch) => branch.deviceId === device.id)
 
   return (
@@ -238,7 +254,46 @@ function DeviceInspector({
         <span className="eyebrow">{spec?.group}</span>
         <strong>{device.name}</strong>
       </div>
+      {realistic && (
+        <div className="sim-inspector-portrait">
+          <HardwarePortrait
+            kind={device.kind}
+            architecture={project.architecture}
+            breakerOpen={device.breakerOpen}
+          />
+        </div>
+      )}
       <p className="sim-muted">{profile.description}</p>
+      {device.kind === 'spark' && (
+        <p className="sim-muted">
+          Find V+ and V− beside the input leads. CAN/PWM and USB-C are on that end. On the opposite end,
+          match A, B, and C to the red, black, and white motor leads. The separate six-pin plug is the
+          encoder.{' '}
+          <a
+            className="source-link"
+            href="https://docs.revrobotics.com/brushless/spark-max/gs/wiring"
+            target="_blank"
+            rel="noreferrer"
+          >
+            REV wiring guide ↗
+          </a>
+        </p>
+      )}
+      {docs.length > 0 && (
+        <nav className="device-docs" aria-label="Quick documentation">
+          <strong>Quick docs</strong>
+          {docs.map(([id, label]) => {
+            const doc = catalog.find((entry) => entry.id === id)
+            return (
+              doc && (
+                <a className="sim-source" key={id} href={doc.url} target="_blank" rel="noreferrer">
+                  {label} ↗
+                </a>
+              )
+            )
+          })}
+        </nav>
+      )}
       <label className="sim-field">
         <span>Component name</span>
         <input
@@ -247,7 +302,32 @@ function DeviceInspector({
           onChange={(event) => editDevice({ name: event.target.value })}
         />
       </label>
-      {device.kind !== 'terminator' && (
+      {device.mk5i && (
+        <p className="sim-muted">
+          SDS MK5i · {device.mk5i.role} ·{' '}
+          <a className="source-link" href={hardwareSources.mk5i} target="_blank" rel="noreferrer">
+            Module reference ↗
+          </a>
+        </p>
+      )}
+      {isNeo(device.kind) && (
+        <p className="sim-muted">
+          {state?.powered
+            ? 'Powered SPARK MAX with complete phase and encoder wiring.'
+            : 'Check the three phase leads, encoder cable and SPARK MAX supply.'}
+        </p>
+      )}
+      {device.kind === 'camera' && (
+        <NumericField
+          label="Camera branch current (A)"
+          value={device.loadA}
+          min={0}
+          max={10}
+          step={0.1}
+          onChange={(loadA) => editDevice({ loadA })}
+        />
+      )}
+      {!isNeo(device.kind) && device.kind !== 'terminator' && (
         <div className="sim-readout-grid">
           <div>
             <span>Supply voltage</span>
@@ -511,7 +591,17 @@ function WireInspector({
       <div className="sim-side-header">
         <span className="eyebrow">Conductor</span>
         <strong>Wire properties</strong>
+        <p className="sim-muted">
+          Double-click the wire to add a bend. Drag a bar to shift a wire segment. Drag a diamond to move
+          a bend, or double-click it to remove it. Focus a handle and use the arrow keys for fine
+          adjustments.
+        </p>
       </div>
+      {!!wire.route?.length && (
+        <button className="btn" onClick={() => editWire({ route: undefined })}>
+          Reset to automatic routing
+        </button>
+      )}
       <TerminalSelect
         project={project}
         label="Endpoint A"
@@ -604,12 +694,14 @@ function WireInspector({
 }
 
 export function Inspector({
+  realistic,
   project,
   simulation,
   selection,
   update,
   onConnect,
 }: {
+  realistic: boolean
   project: Project
   simulation: ElectricalSimulation
   selection: BenchSelection
@@ -645,6 +737,7 @@ export function Inspector({
     <aside className="sim-side sim-inspector">
       {device ? (
         <DeviceInspector
+          realistic={realistic}
           key={device.id}
           project={project}
           device={device}

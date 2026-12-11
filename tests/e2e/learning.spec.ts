@@ -12,7 +12,8 @@ test('lesson completion persists and course references can be searched', async (
   await page.reload()
   await expect(page.locator('.lesson-meta').getByText('Completed', { exact: true })).toBeVisible()
   await page.goto('/reference')
-  await page.getByRole('searchbox', { name: 'Search references' }).fill('Molex')
+  await page.getByRole('button', { name: 'Official docs', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Search learning resources' }).fill('Molex')
   await page.getByLabel('Organization', { exact: true }).selectOption('Molex')
   await expect(page.getByRole('status')).toHaveText('1 reference')
   await expect(page.getByRole('link', { name: 'Hand Crimp Tool for SL Crimp Terminals' })).toBeVisible()
@@ -131,4 +132,15 @@ test('an earlier miss leaves two independent verification forms for the same ski
   await expect(
     page.getByRole('row').filter({ hasText: 'Recognize production Systemcore' }),
   ).toContainText('Mastered')
+})
+
+test('shares a bookmark and note between the recommended and canonical lesson', async ({ page }) => {
+  await page.goto('/learn')
+  await page.getByRole('button', { name: 'Bookmark lesson' }).click()
+  await page.getByRole('button', { name: 'Study note' }).click()
+  await page.getByLabel('Your technical notes').fill('Measure both supply pins.')
+  await page.goto('/learn/systemcore-robot-architecture')
+  await expect(page.getByRole('button', { name: 'Bookmarked' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Study note' }).click()
+  await expect(page.getByLabel('Your technical notes')).toHaveValue('Measure both supply pins.')
 })

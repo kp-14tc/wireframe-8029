@@ -1,8 +1,9 @@
 import type { Finding } from '../types/contracts'
 import { seasonProfile } from '../hardware/profiles'
 import { analyzeCAN, canConductors, canTermination } from './can'
-import { graphProject, resistanceBetween } from './graph'
+import { graphProject, isPower, isCAN, resistanceBetween } from './graph'
 import type { ElectricalProject, ElectricalSimulation } from './model'
+import { isNeo, motorTerminals } from './model'
 import { analyzePower } from './power'
 
 export {
@@ -25,6 +26,32 @@ export function simulate(project: ElectricalProject): ElectricalSimulation {
     findings,
   )
   const { buses, busReadings } = analyzeCAN(project, conductors, states, findings)
+  // NEO wiring is checked at the controller outputs. Its load is already included at the SPARK input.
+  for (const motor of project.devices.filter((d) => isNeo(d.kind))) {
+    const drivers = motorTerminals.map((pin) => {
+      const address = motor.id + ':' + pin.id
+      const attached = conductors.filter((w) => w.a === address || w.b === address)
+      if (attached.length !== 1) return undefined
+      const wire = attached[0]
+      const remote = wire.a === address ? wire.b : wire.a
+      const [driverId, terminalId] = remote.split(':')
+      const shared = conductors.some((w) => w !== wire && (w.a === remote || w.b === remote))
+      return !shared && terminalId === pin.id
+        ? project.devices.find((d) => d.id === driverId && d.kind === 'spark')
+        : undefined
+    })
+    const driver = drivers[0]
+    if (driver && drivers.every((d) => d === driver))
+      states[motor.id].powered = states[driver.id].powered
+    else
+      findings.push({
+        code: 'neo-harness',
+        severity: 'warning',
+        device: motor.id,
+        message:
+          motor.name + ' needs matching A, B and C phase leads and an encoder cable to one SPARK MAX.',
+      })
+  }
   const controllers = project.devices.filter((device) => device.kind === 'controller')
   if (controllers.length > 1)
     findings.push({
@@ -84,9 +111,19 @@ export function measure(
       unit,
       note: 'De-energize the project before testing resistance or continuity.',
     }
+  if ([red, black].some((a) => nodes.get(a)?.signal === 'encoder'))
+    return {
+      value: null,
+      unit,
+      note: 'The encoder connector represents a six-conductor cable. Individual sensor pins are outside the meter model.',
+    }
+  const phaseLeads = conductors.filter(
+    (w) =>
+      w.aSignal === w.bSignal && !isCAN(w.aSignal) && !isPower(w.aSignal) && w.aSignal !== 'encoder',
+  )
   const { passive } = analyzePower(project, conductors, [])
   const value = resistanceBetween(
-    [...passive, ...canConductors(conductors), ...canTermination(project)],
+    [...passive, ...phaseLeads, ...canConductors(conductors), ...canTermination(project)],
     red,
     black,
   )

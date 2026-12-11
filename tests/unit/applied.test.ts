@@ -117,3 +117,31 @@ it('exports both CAN signals and identifies every wire by its actual endpoints',
   expect(svg).toContain('stroke-dasharray="7 3"')
   expect(svg).toContain('stroke-dasharray="8 3 2 3"')
 })
+
+it('rejects an out-of-range drive branch terminal gauge', () => {
+  const project = competitionProject(false)
+  project.wires.find((w) => w.id === 'drive1-power')!.awg = 30
+  expect(acceptance(project).find((c) => c.label.includes('terminal gauge'))?.pass).toBe(false)
+})
+
+it('exports rotated terminal labels in the order used on the canvas', () => {
+  const project = makeProject()
+  const plain = schematicSvg(project)
+  Object.assign(
+    project.devices.find((d) => d.id === 'pdh')!,
+    { rotated: true },
+  )
+  const rotated = schematicSvg(project)
+  expect(rotated).not.toBe(plain)
+  for (const w of project.wires) expect(rotated).toContain(w.id + ' · ' + w.a + ' to ' + w.b)
+})
+
+import { lessons } from '../../src/content'
+import { lessonDiagrams } from '../../src/features/learning/LessonDiagram'
+it('provides a distinct illustrated concept for each lesson beside its workbench', () => {
+  const illustrated = lessons.filter((l) => l.diagram !== 'architecture')
+  expect(Object.keys(lessonDiagrams).sort()).toEqual(illustrated.map((l) => l.id).sort())
+  expect(new Set(Object.values(lessonDiagrams).map(([caption]) => caption)).size).toBe(
+    illustrated.length,
+  )
+})

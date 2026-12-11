@@ -1,33 +1,19 @@
 import { useRef, useState } from 'react'
-import { z } from 'zod'
+import { competitionProject } from './capstoneModel'
 import { Link } from 'react-router'
 import { makeProject } from '../../engine'
 import { hardwareProfiles } from '../../hardware/profiles'
 import { readStored, writeStored } from '../../app/storage'
 import { validateProject } from '../simulators/benchModel'
 import { download, documentProject, schematicSvg, inspectionSheet } from './exports'
-import { analyzeBoard, bounds, defaultBoard, type Board } from './layoutModel'
-const position = z.object({
-  x: z.number(),
-  y: z.number(),
-  angle: z.union([z.literal(0), z.literal(90)]),
-})
-const boardSchema = z.object({
-  width: z.number().min(100).max(3000),
-  height: z.number().min(100).max(3000),
-  clearance: z.number().min(0).max(100),
-  placements: z.record(z.string(), position),
-})
-export default function Layout() {
-  const [project] = useState(() => validateProject(readStored('workbench-draft', null)) ?? makeProject())
-  const key =
-    'layout-' +
-    project.architecture +
-    '-' +
-    project.devices
-      .map((d) => d.id + ':' + d.kind)
-      .sort()
-      .join('|')
+import { analyzeBoard, bounds, defaultBoard, boardSchema, layoutKey, type Board } from './layoutModel'
+export default function Layout({ capstone = false }: { capstone?: boolean }) {
+  const [project] = useState(
+    () =>
+      validateProject(readStored(capstone ? 'capstone-project' : 'workbench-draft', null)) ??
+      (capstone ? competitionProject() : makeProject()),
+  )
+  const key = layoutKey(project, capstone)
   const fallback = defaultBoard(project)
   function load(k: string) {
     const p = boardSchema.safeParse(readStored(k, null))
@@ -35,6 +21,7 @@ export default function Layout() {
   }
   const [board, setBoard] = useState<Board>(() => load(key) ?? fallback)
   const [comparison, setComparison] = useState<Board | null>(() => load(key + '-compare'))
+  const [confirmed, setConfirmed] = useState(false)
   const [selected, setSelected] = useState(project.devices[0]?.id ?? '')
   const [showRoutes, setShowRoutes] = useState(true)
   const svg = useRef<SVGSVGElement>(null)
@@ -43,6 +30,7 @@ export default function Layout() {
     dev = project.devices.find((d) => d.id === selected),
     point = board.placements[selected]
   const update = (next: Board) => {
+    setConfirmed(false)
     setBoard(next)
     writeStored(key, next)
   }
@@ -63,7 +51,15 @@ export default function Layout() {
     <>
       <div className="applied-toolbar">
         <b>{project.name}</b>
-        <Link className="source-link" to="/simulators/wiring">
+        {capstone && (
+          <Link className="btn" to="/simulators/capstone">
+            Return to competition assessment
+          </Link>
+        )}
+        <Link
+          className="source-link"
+          to={capstone ? '/simulators/wiring?project=capstone' : '/simulators/wiring'}
+        >
           Edit electrical schematic ↗
         </Link>
       </div>
@@ -229,6 +225,18 @@ export default function Layout() {
           )}
         </p>
         <div className="button-row">
+          {capstone && (
+            <button
+              className="btn"
+              onClick={() => {
+                writeStored(key, board)
+                setConfirmed(true)
+              }}
+            >
+              Save competition layout
+            </button>
+          )}
+          {confirmed && <span role="status">Competition layout saved.</span>}
           <button
             className="btn"
             onClick={() => {

@@ -149,6 +149,7 @@ test('harness illustration exercise grades a defect based on its drawing', async
 test('schematic node drag persists and the selectable terminal form adds a wire', async ({ page }) => {
   await page.goto('/simulators/wiring')
   const heading = page.locator('.react-flow__node[data-id="battery"] .sim-node-heading')
+  await heading.scrollIntoViewIfNeeded()
   const bounds = await heading.boundingBox()
   expect(bounds).not.toBeNull()
   if (!bounds) throw new Error('Battery node has no geometry')

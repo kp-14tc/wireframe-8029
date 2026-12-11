@@ -1,3 +1,4 @@
+import { maxRoutePins } from './wireRouting'
 import { z } from 'zod'
 import { architectureLabels, makeProject, terminals } from '../../engine'
 import type { ElectricalDevice, ElectricalSimulation } from '../../engine'
@@ -14,6 +15,11 @@ type Connector = keyof typeof connectorLabels
 export type BenchWire = Wire & { connectorA?: Connector; connectorB?: Connector }
 export type BenchDevice = ElectricalDevice & { rotated?: boolean }
 
+export function diagramTerminals(device: BenchDevice, architecture: Architecture) {
+  const pins = terminals(device, architecture)
+  return device.rotated ? [...pins].reverse() : pins
+}
+
 export const deviceKinds: { kind: DeviceKind; name: string; group: string; description: string }[] = [
   { kind: 'battery', name: '12 V battery', group: 'Power', description: 'Robot power source' },
   { kind: 'breaker', name: 'Main breaker', group: 'Power', description: 'Main power disconnect' },
@@ -26,7 +32,30 @@ export const deviceKinds: { kind: DeviceKind; name: string; group: string; descr
     description: 'Controller for the selected architecture',
   },
   { kind: 'spark', name: 'SPARK MAX', group: 'Motion', description: 'REV motor controller' },
-  { kind: 'talon', name: 'Talon FX', group: 'Motion', description: 'CTRE motor controller' },
+  {
+    kind: 'neo550',
+    name: 'REV NEO 550',
+    group: 'Motion',
+    description: 'Compact sensored brushless motor for SPARK MAX',
+  },
+  {
+    kind: 'neo',
+    name: 'REV NEO V1.1',
+    group: 'Motion',
+    description: 'External brushless motor for SPARK MAX',
+  },
+  {
+    kind: 'camera',
+    name: 'Generic DC camera',
+    group: 'Network',
+    description: 'Configurable externally powered camera',
+  },
+  {
+    kind: 'talon',
+    name: 'Kraken X60 / Talon FX',
+    group: 'Motion',
+    description: 'CTRE motor controller',
+  },
   {
     kind: 'radio',
     name: 'VH-109 radio',
@@ -56,6 +85,10 @@ export const signalStyle: Record<
   positive: { label: 'DC positive', short: '+', color: '#fc726e' },
   negative: { label: 'DC return', short: '−', color: '#a2aebb', dash: '3 4' },
   high: { label: 'CAN High', short: 'H', color: '#ffd16d', dash: '9 4' },
+  phaseA: { color: '#f48175', label: 'Motor phase A', short: 'A' },
+  phaseB: { color: '#99a6ad', label: 'Motor phase B', short: 'B', dash: '6 2' },
+  phaseC: { color: '#e3e5de', label: 'Motor phase C', short: 'C', dash: '8 2 2 2' },
+  encoder: { color: '#bf9ad9', label: 'Encoder cable', short: 'ENC', dash: '4 3' },
   low: { label: 'CAN Low', short: 'L', color: '#51d8a5', dash: '10 4 2 4' },
 }
 
@@ -132,7 +165,16 @@ export function appendWire(project: Project, a: string, b: string): Project {
         a,
         b,
         lengthM: 0.5,
-        awg: isCan ? 22 : isMain ? 6 : isPigeonLead ? 22 : isController || isPdpAux ? 18 : 12,
+        awg:
+          isCan || signal === 'encoder'
+            ? 22
+            : isMain
+              ? 6
+              : isPigeonLead
+                ? 22
+                : isController || isPdpAux
+                  ? 18
+                  : 12,
         extraOhms: 0,
       },
     ],
@@ -160,12 +202,16 @@ const deviceSchema = z.object({
     'vision',
     'cancoder',
     'pigeon2',
+    'neo',
+    'neo550',
+    'camera',
   ]),
   name: z.string().max(120),
   x: z.number().min(-25000).max(25000),
   y: z.number().min(-25000).max(25000),
   canId: z.number().int().min(0).max(62),
   loadA: z.number().min(0).max(500),
+  mk5i: z.object({ id: idSchema, role: z.enum(['drive', 'steer', 'encoder']) }).optional(),
   breakerOpen: z.boolean().optional(),
   currentLimitA: z.number().min(0).max(500).optional(),
   terminateCAN: z.boolean().optional(),
@@ -183,6 +229,10 @@ const deviceSchema = z.object({
     .optional(),
 })
 const wireSchema = z.object({
+  route: z
+    .array(z.object({ x: z.number().min(-50000).max(50000), y: z.number().min(-50000).max(50000) }))
+    .max(maxRoutePins)
+    .optional(),
   id: idSchema,
   a: z.string().max(150),
   b: z.string().max(150),

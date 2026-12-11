@@ -68,6 +68,14 @@ test('downloaded production build serves a previously unopened lesson offline', 
   await expect(
     page.getByRole('heading', { name: 'Systemcore robot architecture', exact: true }),
   ).toBeVisible()
+  await page.goto('/reference?type=videos&q=powerpole')
+  await expect(page.getByRole('button', { name: 'Video offline' })).toHaveCount(2)
+  await page.getByRole('link', { name: 'Open related tutorial' }).first().click()
+  await expect(page.locator('#demo-inspect-powerpole')).toBeInViewport()
+  await expect(
+    page.getByText('Identify the contact and wire size before comparing it with the drawing.'),
+  ).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(0)
 })
 test('electrical calculations respond to current and reachable termination', async ({ page }) => {
   await page.goto('/reference/equations')
@@ -99,3 +107,66 @@ test('inspect a diagram port with the keyboard and save its source for later', a
   await page.goto('/progress')
   await expect(page.getByRole('link', { name: title.trim(), exact: false }).first()).toBeVisible()
 })
+
+for (const touch of [false, true]) {
+  test.describe(touch ? 'phone touch' : 'laptop mouse', () => {
+    test.use({
+      hasTouch: touch,
+      viewport: touch ? { width: 375, height: 812 } : { width: 1280, height: 900 },
+    })
+    test('selects each illustrated socket at the center of its visible face', async ({ page }) => {
+      await page.goto('/simulators/hardware')
+      const svg = page.locator('.hardware-picture svg')
+      const rows: [string, number, number, number][] = [
+        ['Power / Bridge', 23.5, 97.5, 36],
+        ...Array.from({ length: 5 }, (_, i): [string, number, number, number] => [
+          'CAN',
+          89.5 + 24 * i,
+          99,
+          34,
+        ]),
+        ...Array.from({ length: 6 }, (_, i): [string, number, number, number] => [
+          'Smart I/O',
+          18.75 + 12.4 * i,
+          19.5,
+          33,
+        ]),
+        ...Array.from({ length: 4 }, (_, i): [string, number, number, number] => [
+          'USB / I²C',
+          115.75 + 14 * i,
+          21.5,
+          40,
+        ]),
+        ['USB / I²C', 190.5, 19, 34],
+        ['USB / I²C', 207.5, 19, 34],
+        ['Ethernet', 208.5, 58.5, 41],
+      ]
+      await svg.scrollIntoViewIfNeeded()
+      for (const [label, x, y, z] of rows) {
+        const pt = await svg.evaluate(
+          (s, [x, y, z]) => {
+            const p = new DOMPoint(
+              84 + x * 1.05 + y * 0.65,
+              131 + x * 0.29 - y * 0.54 - z * 0.88,
+            ).matrixTransform((s as SVGSVGElement).getScreenCTM()!)
+            return {
+              x: p.x,
+              y: p.y,
+              target: document
+                .elementFromPoint(p.x, p.y)
+                ?.closest('[role=button]')
+                ?.getAttribute('aria-label'),
+            }
+          },
+          [x, y, z],
+        )
+        expect(pt.target).toBe('Inspect ' + label)
+        if (touch) await page.touchscreen.tap(pt.x, pt.y)
+        else await page.mouse.click(pt.x, pt.y)
+        await expect(
+          page.getByRole('button', { name: 'Inspect ' + label, exact: true }),
+        ).toHaveAttribute('aria-pressed', 'true')
+      }
+    })
+  })
+}

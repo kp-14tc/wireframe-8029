@@ -642,18 +642,18 @@
   font-size: 12px;
   margin: 8px 10px 0 0;
 }
-.reference-card h2 {
+.reference-card h3 {
   font-size: 17px;
   font-weight: 650;
   line-height: 1.3;
   margin-top: 8px;
 }
-.reference-card h2 a {
+.reference-card h3 a {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
 }
-.reference-card h2 svg {
+.reference-card h3 svg {
   flex: none;
 }
 .reference-status {
@@ -726,4 +726,227 @@
 
 .focus-form-options {
   margin: 12px 0 0;
+}
+
+.concept-figure {
+  container-type: inline-size;
+  padding: 1rem;
+}
+.concept-figure figcaption {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.94rem;
+  margin-bottom: 0.8rem;
+}
+.concept-path {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.concept-node {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.65rem;
+  background: var(--panel2);
+  border: var(--rule);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.concept-node strong {
+  color: var(--text);
+}
+.concept-arrow {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 1.5rem;
+  text-align: center;
+  transform: translateY(-50%);
+  color: var(--accentText);
+}
+@container (max-width: 30rem) {
+  .concept-path {
+    grid-template-columns: 1fr;
+  }
+  .concept-arrow {
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%) rotate(90deg);
+    height: 1.5rem;
+  }
+}
+.technical-inset {
+  display: block;
+  width: min(100%, 23rem);
+  margin: 0 auto 1rem;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.6;
+}
+.technical-inset text {
+  fill: var(--text);
+  stroke: none;
+  text-anchor: middle;
+  font: 13px var(--mono);
+}
+.technical-inset .connection {
+  fill: var(--text);
+}
+
+.resource-types,
+.practical-actions,
+.resource-section > header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.resource-types {
+  margin-top: 0.85rem;
+}
+.resource-types [aria-pressed='true'] {
+  color: var(--accentText);
+  border-color: currentColor;
+}
+.resource-section,
+.lesson-demonstrations {
+  margin-block: 1.6rem;
+}
+.resource-section > header {
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+.resource-section h2,
+.lesson-demonstrations h2 {
+  font-size: 1.25rem;
+}
+.tutorial-results,
+.practical-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 0.8rem;
+}
+.tutorial-result,
+.practical-card {
+  padding: 1rem;
+  min-width: 0;
+}
+.practical-card h3,
+.tutorial-result h3 {
+  font-size: 1.06rem;
+  line-height: 1.35;
+}
+.tutorial-result p,
+.practical-card p,
+.inspection-checklist li {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.tutorial-result h3 {
+  margin-block: 0.4rem;
+}
+.tutorial-result .source-link,
+.practical-card > .source-link {
+  display: inline-block;
+  margin-top: 0.7rem;
+}
+.resource-meta,
+.practical-card .resource-meta {
+  font: 0.75rem/1.5 var(--mono);
+  color: var(--muted);
+}
+.practical-card p,
+.lesson-demonstrations h2 {
+  margin-bottom: 0.7rem;
+}
+.practical-card .resource-meta {
+  margin-top: 0.35rem;
+}
+.practical-actions a {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+.practical-player {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: 16/9;
+  border: 0;
+  margin-top: 0.8rem;
+}
+.inspection-checklist {
+  margin-top: 0.8rem;
+  padding-top: 0.65rem;
+  border-top: var(--rule);
+}
+.inspection-checklist summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.inspection-checklist ul {
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.inspection-sketch {
+  margin: 0.7rem 0;
+}
+.inspection-sketch svg {
+  display: block;
+  width: 100%;
+  max-height: 5rem;
+  background: #17201c;
+}
+.inspection-sketch figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 0.3rem;
+}
+.device-docs {
+  display: grid;
+  gap: 0.25rem;
+  border-block: var(--rule);
+  padding: 0.6rem 0;
+}
+.device-docs strong {
+  font-size: 0.85rem;
+}
+.learning-nav .find-tutorials {
+  display: block;
+  padding: 0.8rem 1rem;
+  color: var(--accentText);
+  border-bottom: var(--rule);
+}
+.lesson-instruction,
+#demonstrations {
+  scroll-margin-top: 5rem;
+}
+
+.practical-card[id] {
+  scroll-margin-top: 5rem;
+}
+.sample-comparison {
+  margin-top: 1rem;
+}
+.sample-comparison summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.sample-comparison figure {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0.5rem 0.6rem 0.5rem 0;
+  width: min(100%, 220px);
+}
+.sample-comparison svg {
+  display: block;
+  width: 100%;
+}
+.sample-comparison figcaption {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--muted);
 }
