@@ -13,8 +13,10 @@ import { useAttempts } from './storage'
 import ControllerDrawing from '../components/ControllerDrawing'
 import { BenchArt } from '../components/BenchArt'
 import { benches } from './tools'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import './overview.css'
+
+const FullRobotPreview = lazy(() => import('../features/simulators/FullRobotPreview'))
 
 export function SimulatorDirectory() {
   const [group, setGroup] = useState('All')
@@ -30,6 +32,7 @@ export function SimulatorDirectory() {
         ))}
       </div>
       <div className="bench-grid">
+        {(group === 'All' || group === 'Electrical') && <FullRobotCard />}
         {benches
           .filter((b) => group === 'All' || b.group === group)
           .map((b) => (
@@ -39,6 +42,29 @@ export function SimulatorDirectory() {
     </section>
   )
 }
+
+function FullRobotCard() {
+  return (
+    <Link className="bench-card full-robot-card" to="/simulators/wiring?project=mk5i&view=realistic">
+      <div>
+        <h2>Full robot</h2>
+        <p>
+          Trace power and both CAN buses through a fully wired Systemcore robot with four SDS MK5i swerve
+          modules.
+        </p>
+        <span className="btn primary">
+          Open full robot <ArrowRight size={17} aria-hidden />
+        </span>
+      </div>
+      <div className="full-robot-preview" aria-hidden="true">
+        <Suspense fallback={<div className="robot-plan" />}>
+          <FullRobotPreview />
+        </Suspense>
+      </div>
+    </Link>
+  )
+}
+
 function BenchCard({
   bench,
   heading: Heading = 'h3',

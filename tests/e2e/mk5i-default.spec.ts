@@ -56,3 +56,63 @@ for (const edited of [false, true]) {
     },
   )
 }
+
+test('the wide Full robot card opens a fresh wired example without replacing the workbench draft', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/simulators')
+  const key = 'wireframe8029.v1.workbench-draft'
+  const draft = JSON.stringify({ ...makeReferenceBench(), name: 'My robot' })
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, draft])
+  const first = page.locator('.bench-card').first()
+  await expect(first.getByRole('heading')).toHaveText('Full robot')
+  const robot = makeMk5iRobot()
+  const plan = first.locator('.robot-plan')
+  await expect(plan.locator('[data-device-id]')).toHaveCount(robot.devices.length)
+  await expect(plan.locator('[data-wire-id]')).toHaveCount(robot.wires.length)
+  expect(
+    await plan
+      .locator('[data-device-id]')
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-device-id'))),
+  ).toEqual(robot.devices.map((d) => d.id))
+  expect(
+    await plan
+      .locator('[data-wire-id]')
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-wire-id'))),
+  ).toEqual(robot.wires.map((w) => w.id))
+  await expect(plan.locator('.robot-labels')).toBeVisible()
+  const wheels = first.locator('[data-wheel-axis]')
+  await expect(wheels).toHaveCount(4)
+  const [frontLeft, frontRight, rearRight] = await wheels.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().toJSON()),
+  )
+  expect(frontRight.x - frontLeft.x).toBeCloseTo(rearRight.y - frontRight.y, 1)
+  expect(await first.evaluate((card) => card.clientWidth >= card.parentElement!.clientWidth - 2)).toBe(
+    true,
+  )
+  await page.getByRole('button', { name: 'Hardware', exact: true }).click()
+  await expect(page.locator('.full-robot-card')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Electrical', exact: true }).click()
+  await first.click()
+  await expect(page.getByRole('button', { name: 'Realistic', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.locator('.sim-module-frame')).toHaveCount(4)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(makeMk5iRobot().wires.length)
+  const name = page.getByRole('textbox', { name: 'Project name' })
+  await name.fill('Experiment')
+  await page.getByRole('link', { name: 'CAN network', exact: true }).click()
+  await expect(page).toHaveURL(/simulators\/can\?project=mk5i/)
+  await expect(name).toHaveValue('Experiment')
+  await page.getByRole('link', { name: 'Simulator directory', exact: true }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(plan.locator('[data-wire-id]')).toHaveCount(robot.wires.length)
+  await expect(plan.locator('.robot-labels')).toBeHidden()
+  await expect(first.getByText('Open full robot')).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await first.click()
+  await expect(name).toHaveValue(makeMk5iRobot().name)
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(draft)
+})

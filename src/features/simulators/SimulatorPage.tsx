@@ -6,7 +6,7 @@ import { benches } from '../../app/tools'
 import { simulate } from '../../engine'
 import { competitionProject } from '../applied/capstoneModel'
 import { makeReferenceBench, validateProject } from './benchModel'
-import { generalWorkbenchDraft, workbenchPresetKey } from './mk5iRobot'
+import { generalWorkbenchDraft, makeMk5iRobot, workbenchPresetKey } from './mk5iRobot'
 import { CanAnalysis, LogAnalysis, PowerAnalysis } from './BenchAnalysis'
 import { useProjectHistory } from './useProjectHistory'
 import { Workbench } from './Workbench'
@@ -17,6 +17,10 @@ import '../../styles/simulators.css'
 const coreTools = ['wiring', 'power', 'can', 'meter', 'logs'] as const
 type CoreTool = (typeof coreTools)[number]
 const workspaces = {
+  mk5i: {
+    draft: null,
+    saved: 'workbench-saved',
+  },
   capstone: {
     draft: 'capstone-project',
     saved: 'capstone-saved',
@@ -37,17 +41,21 @@ const workspaces = {
 type Workspace = keyof typeof workspaces
 
 function CircuitSimulator({ tool, workspace }: { tool: CoreTool; workspace: Workspace }) {
+  const [query] = useSearchParams()
   const keys = workspaces[workspace]
-  const history = useProjectHistory(() =>
-    workspace === 'general'
-      ? generalWorkbenchDraft()
-      : (validateProject(readStored<unknown>(keys.draft, null)) ??
-        (workspace === 'capstone' ? competitionProject() : makeReferenceBench('rio2'))),
-  )
+  const history = useProjectHistory(() => {
+    // The directory example starts fresh and shares edits across circuit tabs only.
+    if (!keys.draft) return makeMk5iRobot()
+    if (workspace === 'general') return generalWorkbenchDraft()
+    return (
+      validateProject(readStored<unknown>(keys.draft, null)) ??
+      (workspace === 'capstone' ? competitionProject() : makeReferenceBench('rio2'))
+    )
+  })
   const { project } = history
   const simulation = useMemo(() => simulate(project), [project])
   useEffect(() => {
-    writeStored(keys.draft, project)
+    if (keys.draft) writeStored(keys.draft, project)
     if (workspace === 'general' && !readStored(workbenchPresetKey, false))
       writeStored(workbenchPresetKey, true)
   }, [keys.draft, project, workspace])
@@ -57,7 +65,7 @@ function CircuitSimulator({ tool, workspace }: { tool: CoreTool; workspace: Work
       <LogAnalysis
         project={project}
         update={history.update}
-        wiringHref={'/simulators/wiring' + (workspace === 'general' ? '' : '?project=' + workspace)}
+        wiringHref={'/simulators/wiring' + (query.size ? '?' + query : '')}
       />
     )
 
@@ -100,10 +108,12 @@ export default function SimulatorPage() {
   const [query] = useSearchParams()
   const requestedWorkspace = query.get('project')
   const workspace =
-    requestedWorkspace === 'capstone' || requestedWorkspace === 'migration'
+    requestedWorkspace === 'capstone' ||
+    requestedWorkspace === 'migration' ||
+    requestedWorkspace === 'mk5i'
       ? requestedWorkspace
       : 'general'
-  const parent = workspace === 'general' ? null : workspaces[workspace]
+  const parent = workspace === 'capstone' || workspace === 'migration' ? workspaces[workspace] : null
   const bench = benches.find((item) => item.id === tool)
   const coreTool = coreTools.find((item) => item === tool)
 
@@ -117,8 +127,16 @@ export default function SimulatorPage() {
       )}
       <header className="sim-page-header">
         <div>
-          <h1>{bench?.title ?? 'Simulator workspace'}</h1>
-          <p>{bench?.description ?? 'Choose an electrical or diagnostics bench.'}</p>
+          <h1>
+            {workspace === 'mk5i' && tool === 'wiring'
+              ? 'Full robot'
+              : (bench?.title ?? 'Simulator workspace')}
+          </h1>
+          <p>
+            {workspace === 'mk5i'
+              ? 'Save edits before leaving or reloading this example.'
+              : (bench?.description ?? 'Choose an electrical or diagnostics bench.')}
+          </p>
         </div>
         <Link className="btn sim-reference-link" to="/reference">
           Reference library <ArrowUpRight size={15} aria-hidden />
@@ -126,10 +144,7 @@ export default function SimulatorPage() {
         {coreTool && (
           <nav className="sim-tool-tabs" aria-label="Circuit workspace tools">
             {coreTools.map((id) => (
-              <NavLink
-                to={`/simulators/${id}${workspace === 'general' ? '' : `?project=${workspace}`}`}
-                key={id}
-              >
+              <NavLink to={{ pathname: `/simulators/${id}`, search: query.toString() }} key={id}>
                 {benches.find((item) => item.id === id)?.title ?? id}
               </NavLink>
             ))}

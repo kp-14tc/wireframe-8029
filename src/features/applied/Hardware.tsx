@@ -174,19 +174,21 @@ export default function Hardware() {
               </div>
             </section>
           )}
-          {index === 3 && (
-            <Link className="btn" to="/simulators/network">
-              Test robot network reachability →
-            </Link>
-          )}
-          {index === 5 && (
-            <Link className="btn" to="/simulators/configuration">
-              Open controller setup →
-            </Link>
-          )}
-          <a className="source-link" href={hardwareSources[port[3]]} target="_blank" rel="noreferrer">
-            Source documentation <ArrowUpRight size={14} />
-          </a>
+          <div className="button-row">
+            {index === 3 && (
+              <Link className="btn" to="/simulators/network">
+                Test robot network reachability →
+              </Link>
+            )}
+            {index === 5 && (
+              <Link className="btn" to="/simulators/configuration">
+                Open controller setup →
+              </Link>
+            )}
+            <a className="source-link" href={hardwareSources[port[3]]} target="_blank" rel="noreferrer">
+              Source documentation <ArrowUpRight size={14} />
+            </a>
+          </div>
         </div>
       </div>
       <Link className="btn" to="/simulators/wiring?view=realistic">

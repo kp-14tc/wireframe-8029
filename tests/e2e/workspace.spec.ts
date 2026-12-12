@@ -170,6 +170,13 @@ for (const touch of [false, true]) {
         await expect(
           page.getByRole('button', { name: 'Inspect ' + label, exact: true }),
         ).toHaveAttribute('aria-pressed', 'true')
+        if (label === 'Ethernet' || label === 'Compute') {
+          const action = await page.locator('.inspector .applied-panel .btn').boundingBox()
+          const docs = await page.getByRole('link', { name: 'Source documentation' }).boundingBox()
+          if (!action || !docs) throw Error('Missing Systemcore action or source link')
+          const gap = touch ? docs.y - action.y - action.height : docs.x - action.x - action.width
+          expect(gap).toBeGreaterThanOrEqual(12)
+        }
       }
     })
   })

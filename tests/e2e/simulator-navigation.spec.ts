@@ -11,7 +11,7 @@ test('opens every simulator from its directory card without a document reload', 
   page.on('pageerror', (error) => errors.push(error.message))
   for (const path of paths) {
     await page.locator(`.bench-card[href="${path}"]`).click()
-    await expect(page).toHaveURL(new RegExp(path + '$'))
+    await expect(page).toHaveURL(path)
     await expect(page.locator('main h2').first()).toBeVisible()
     if (
       ['/simulators/wiring', '/simulators/power', '/simulators/can', '/simulators/meter'].includes(path)

@@ -43,7 +43,7 @@ export const directorySteps: TourStep[] = [
   {
     target: 'main .bench-card',
     title: 'Open a workbench',
-    text: 'Choose a card to enter its simulator. Wiring workbench is a good first stop for exploring the default swerve robot, tracing its wires and testing a change.',
+    text: 'Choose Full robot to trace a fully wired swerve drivetrain. Wiring workbench opens your own draft.',
   },
   {
     target: '.walkthrough-launch',
