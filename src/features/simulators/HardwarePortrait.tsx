@@ -1,6 +1,7 @@
+import { turnTransform } from '../../hardware/orientation'
 import { memo, type ReactNode } from 'react'
-import type { Architecture, DeviceKind } from '../../types/contracts'
-import { faceHeight, faceWidth, hardwarePorts } from './hardwarePorts'
+import type { Architecture, DeviceKind, QuarterTurn } from '../../types/contracts'
+import { faceHeight, faceWidth, faceWindow, hardwarePorts } from './hardwarePorts'
 import {
   branchProfiles,
   legacyPdpBranches,
@@ -556,6 +557,7 @@ function Vision() {
       <Label x={130} y={38} size={7}>
         −
       </Label>
+      <Socket x={40} y={31} w={12} h={12} />
       <circle cx="90" cy="34" r="11" fill="#1b2225" stroke={metal} />
       <circle cx="90" cy="34" r="7" fill="#291d2a" stroke="#513f4a" />
       <circle cx="88" cy="32" r="2.5" fill="#998c9b" />
@@ -571,12 +573,31 @@ function Vision() {
 function Sensor({ imu }: { imu: boolean }) {
   return (
     <g>
-      <g fill="none" strokeWidth="3">
-        <path d="M77 52v8L57 73" stroke={red} />
-        <path d="M83 52v11l-7 10" stroke="#75828a" />
-        <path d="M94 52v9l10 12" stroke="#d7bb66" />
-        <path d="M100 52v8l23 13" stroke="#78a67c" />
-      </g>
+      {imu ? (
+        <g fill="none" strokeWidth="3">
+          <path d="M77 52v8L57 73" stroke={red} />
+          <path d="M83 52v11l-7 10" stroke="#75828a" />
+          <path d="M94 52v9l10 12" stroke="#d7bb66" />
+          <path d="M100 52v8l23 13" stroke="#78a67c" />
+        </g>
+      ) : (
+        <g>
+          <g fill="none" strokeWidth="2.5">
+            <path d="M76 53Q79 59 70 61T56 73" stroke={red} />
+            <path d="M80 53Q71 57 74 61T67 73" stroke="#768089" />
+            <path d="M84 53q9 6 3 9l-5 7" stroke="#e5bc58" />
+            <path d="M89 53q-8 6-2 9l7 7" stroke="#6bc597" />
+            <path d="M95 53q0 8 12 9l3 7" stroke="#e5bc58" />
+            <path d="M100 53q-1 5 4 9t18 7" stroke="#6bc597" />
+          </g>
+          {[88, 116].map((x) => (
+            <g key={x}>
+              <rect x={x - 10.5} y={68} width={21} height={10} fill="#202529" stroke={metal} />
+              <rect x={x - 1.5} y={71} width={3} height={4} fill="#080b0c" />
+            </g>
+          ))}
+        </g>
+      )}
       {imu ? (
         <g>
           <Case x={61} y={7} w={55} h={50} fill="#adbac0" bevel={4} />
@@ -598,7 +619,9 @@ function Sensor({ imu }: { imu: boolean }) {
           />
           <path d="M78 54v-8l-9-8 2-12 8-11 10-3 13 5 5 10-5 23v6Z" fill="#62726c" stroke={edge} />
           <circle cx="88" cy="12" r="2.5" fill={green} />
-          <Screw x={89} y={40} r={5} />
+          <g data-encoder-axis="">
+            <Screw x={89} y={40} r={5} />
+          </g>
           <Label x={89} y={29} size={5.2}>
             CANcoder
           </Label>
@@ -628,7 +651,11 @@ export const HardwarePortrait = memo(function HardwarePortrait({
   kind,
   architecture,
   breakerOpen = false,
+  angle = 0,
+  mounted = false,
 }: {
+  mounted?: boolean
+  angle?: QuarterTurn
   breakerOpen?: boolean
   kind: DeviceKind
   architecture: Architecture
@@ -645,6 +672,16 @@ export const HardwarePortrait = memo(function HardwarePortrait({
     neo: <Neo />,
     neo550: <Neo compact />,
     camera: <CameraModule />,
+    rsl: (
+      <g>
+        <path d="M69 51V29a21 21 0 0 1 42 0v22Z" fill="#d38c2d" stroke="#ffc46a" strokeWidth="2" />
+        {[24, 31, 38, 45].map((y) => (
+          <path key={y} d={`M73 ${y}h34`} stroke="#a16523" />
+        ))}
+        <Case x={65} y={51} w={50} h={9} />
+        <path d="M86 61v8m7-8v8" stroke={metal} strokeWidth="3" />
+      </g>
+    ),
     radio: <Radio />,
     vision: <Vision />,
     pigeon2: <Sensor imu />,
@@ -653,82 +690,106 @@ export const HardwarePortrait = memo(function HardwarePortrait({
   }
   const label =
     kind === 'controller' ? architectureProfiles[architecture].label : hardwareProfiles[kind].label
+  const h = faceHeight(kind)
+  const size = faceWindow(kind, angle, mounted)
   return (
     <svg
-      viewBox={`0 0 ${faceWidth} ${faceHeight(kind)}`}
+      viewBox={`${size.x} ${size.y} ${size.width} ${size.height}`}
       role="img"
       aria-label={label + ' hardware drawing'}
       strokeLinejoin="miter"
       strokeLinecap="butt"
     >
-      {drawings[kind]}
-      {Object.entries(hardwarePorts(kind, architecture)).map(([id, p]) => {
-        const tinned = kind === 'spark' && (id === 'pos' || id === 'neg' || id.startsWith('phase-'))
-        const round = kind === 'talon' || kind === 'breaker' || kind === 'battery'
-        const color =
-          id === 'encoder'
-            ? '#bc9acc'
-            : id.endsWith('high')
-              ? '#e5bc58'
-              : id.endsWith('low')
-                ? '#6bc597'
-                : id === 'neg' || id.startsWith('return') || id === 'phase-b'
-                  ? '#9da6aa'
-                  : id === 'phase-c'
-                    ? '#e1e3db'
-                    : '#e3655d'
-        const r = p.diameter / 2
-        return (
-          <g key={id} transform={`translate(${p.x} ${p.y})`}>
-            <rect
-              data-socket={id}
-              x={-r}
-              y={-r}
-              width={2 * r}
-              height={2 * r}
-              rx={round ? r : 0}
-              fill="#202529"
-              stroke={color}
-              strokeWidth="1.3"
-            />
-            {id === 'encoder' ? (
-              <>
-                <rect x={-r + 0.5} y={-r + 1} width={2 * r - 1} height={2 * r - 2} fill="#e4e0d5" />
-                {Array.from({ length: 6 }, (_, i) => (
+      <g transform={turnTransform(faceWidth, h, angle)}>
+        {drawings[kind]}
+        {Object.entries(hardwarePorts(kind, architecture)).map(([id, p]) => {
+          const tinned = kind === 'spark' && (id === 'pos' || id === 'neg' || id.startsWith('phase-'))
+          const round = kind === 'talon' || kind === 'breaker' || kind === 'battery'
+          const color = ['ethernet', 'aux1', 'aux2'].includes(id)
+            ? '#70bfff'
+            : id === 'rsl'
+              ? amber
+              : id === 'encoder'
+                ? '#bc9acc'
+                : id.endsWith('high')
+                  ? '#e5bc58'
+                  : id.endsWith('low')
+                    ? '#6bc597'
+                    : id === 'neg' || id.startsWith('return') || id === 'phase-b'
+                      ? '#9da6aa'
+                      : id === 'phase-c'
+                        ? '#e1e3db'
+                        : '#e3655d'
+          const r = p.diameter / 2
+          return (
+            <g key={id} transform={`translate(${p.x} ${p.y})`}>
+              <rect
+                data-socket={id}
+                x={-r}
+                y={-r}
+                width={2 * r}
+                height={2 * r}
+                rx={round ? r : 0}
+                fill="#202529"
+                stroke={color}
+                strokeWidth="1.3"
+              />
+              {['ethernet', 'aux1', 'aux2'].includes(id) ? (
+                <g>
                   <path
-                    key={i}
-                    d={`M${-r + 1.2 + (i * (2 * r - 2.4)) / 5} -1.7v3.4`}
-                    stroke="#665e50"
-                    strokeWidth=".65"
+                    d={`M${-r * 0.8} ${-r * 0.64}h${r * 1.6}v${r * 0.91}h${-r * 0.4}v${r * 0.37}h${-r * 0.8}v${-r * 0.37}h${-r * 0.4}Z`}
+                    fill="#121b20"
+                    stroke="#94afb8"
+                    strokeWidth=".5"
                   />
-                ))}
-              </>
-            ) : tinned ? (
-              <g>
-                <rect x={-r * 0.67} y={-r * 0.95} width={r * 1.34} height={r * 1.9} fill="#b7b5a5" />
-                {[-0.6, 0, 0.6].map((k) => (
-                  <path
-                    key={k}
-                    d={`M${k * r} ${-r * 0.72}l${r * 0.4} ${r * 1.42}`}
-                    stroke="#e2ddc7"
-                    strokeWidth=".6"
-                  />
-                ))}
-              </g>
-            ) : round ? (
-              <>
-                <circle r={r * 0.7} fill={kind === 'breaker' ? '#b1a27d' : '#616e72'} />
-                <circle r={r * 0.37} fill="#232c30" stroke="#c5c9bf" strokeWidth=".55" />
-              </>
-            ) : (
-              <>
-                <rect x={-r * 0.65} y={-r * 0.65} width={r * 1.3} height={r * 1.3} fill="#383c3c" />
-                <path d={`M${-r * 0.48} ${r * 0.25}h${r * 0.96}`} stroke="#c8ac7f" strokeWidth="1" />
-              </>
-            )}
-          </g>
-        )
-      })}
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <path
+                      key={i}
+                      d={`M${-r * 0.65 + i * r * 0.18} ${-r * 0.55}v${r * 0.48}`}
+                      stroke="#d1b478"
+                      strokeWidth=".45"
+                    />
+                  ))}
+                </g>
+              ) : id === 'encoder' ? (
+                <>
+                  <rect x={-r + 0.5} y={-r + 1} width={2 * r - 1} height={2 * r - 2} fill="#e4e0d5" />
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <path
+                      key={i}
+                      d={`M${-r + 1.2 + (i * (2 * r - 2.4)) / 5} -1.7v3.4`}
+                      stroke="#665e50"
+                      strokeWidth=".65"
+                    />
+                  ))}
+                </>
+              ) : tinned ? (
+                <g>
+                  <rect x={-r * 0.67} y={-r * 0.95} width={r * 1.34} height={r * 1.9} fill="#b7b5a5" />
+                  {[-0.6, 0, 0.6].map((k) => (
+                    <path
+                      key={k}
+                      d={`M${k * r} ${-r * 0.72}l${r * 0.4} ${r * 1.42}`}
+                      stroke="#e2ddc7"
+                      strokeWidth=".6"
+                    />
+                  ))}
+                </g>
+              ) : round ? (
+                <>
+                  <circle r={r * 0.7} fill={kind === 'breaker' ? '#b1a27d' : '#616e72'} />
+                  <circle r={r * 0.37} fill="#232c30" stroke="#c5c9bf" strokeWidth=".55" />
+                </>
+              ) : (
+                <>
+                  <rect x={-r * 0.65} y={-r * 0.65} width={r * 1.3} height={r * 1.3} fill="#383c3c" />
+                  <path d={`M${-r * 0.48} ${r * 0.25}h${r * 0.96}`} stroke="#c8ac7f" strokeWidth="1" />
+                </>
+              )}
+            </g>
+          )
+        })}
+      </g>
     </svg>
   )
 })

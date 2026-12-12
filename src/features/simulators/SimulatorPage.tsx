@@ -6,6 +6,7 @@ import { benches } from '../../app/tools'
 import { simulate } from '../../engine'
 import { competitionProject } from '../applied/capstoneModel'
 import { makeReferenceBench, validateProject } from './benchModel'
+import { generalWorkbenchDraft, workbenchPresetKey } from './mk5iRobot'
 import { CanAnalysis, LogAnalysis, PowerAnalysis } from './BenchAnalysis'
 import { useProjectHistory } from './useProjectHistory'
 import { Workbench } from './Workbench'
@@ -42,20 +43,28 @@ type Workspace = keyof typeof workspaces
 
 function CircuitSimulator({ tool, workspace }: { tool: CoreTool; workspace: Workspace }) {
   const keys = workspaces[workspace]
-  const history = useProjectHistory(
-    () =>
-      validateProject(readStored<unknown>(keys.draft, null)) ??
-      (workspace === 'capstone'
-        ? competitionProject()
-        : makeReferenceBench(workspace === 'migration' ? 'rio2' : 'systemcore')),
+  const history = useProjectHistory(() =>
+    workspace === 'general'
+      ? generalWorkbenchDraft()
+      : (validateProject(readStored<unknown>(keys.draft, null)) ??
+        (workspace === 'capstone' ? competitionProject() : makeReferenceBench('rio2'))),
   )
   const { project } = history
   const simulation = useMemo(() => simulate(project), [project])
   useEffect(() => {
     writeStored(keys.draft, project)
-  }, [keys.draft, project])
+    if (workspace === 'general' && !readStored(workbenchPresetKey, false))
+      writeStored(workbenchPresetKey, true)
+  }, [keys.draft, project, workspace])
 
-  if (tool === 'logs') return <LogAnalysis project={project} />
+  if (tool === 'logs')
+    return (
+      <LogAnalysis
+        project={project}
+        update={history.update}
+        wiringHref={'/simulators/wiring' + (workspace === 'general' ? '' : '?project=' + workspace)}
+      />
+    )
 
   const validation = workspace !== 'capstone' ? <FindingsPanel simulation={simulation} /> : null
   const meter = <MeterPanel project={project} />

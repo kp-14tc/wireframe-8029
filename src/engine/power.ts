@@ -36,7 +36,7 @@ export function atoTripWindow(currentA: number, ratingA: number): TripWindow | n
 }
 
 export function deviceLoad(device: ElectricalDevice): Resistor | null {
-  if (['battery', 'breaker', 'terminator', 'neo', 'neo550'].includes(device.kind)) return null
+  if (['battery', 'breaker', 'terminator', 'rsl', 'neo', 'neo550'].includes(device.kind)) return null
   const requestedA = nonNegative(device.loadA)
   const loadA = Math.min(requestedA, nonNegative(device.currentLimitA ?? requestedA, requestedA))
   return loadA > 0 ? { a: `${device.id}:pos`, b: `${device.id}:neg`, ohms: nominalV / loadA } : null
@@ -281,6 +281,7 @@ export function analyzePower(project: ElectricalProject, conductors: Conductor[]
       device.kind === 'battery' ||
       device.kind === 'breaker' ||
       device.kind === 'terminator' ||
+      device.kind === 'rsl' ||
       isNeo(device.kind)
     ) {
       const voltage =

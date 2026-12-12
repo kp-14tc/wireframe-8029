@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Route, Routes, NavLink, Link, useLocation } from 'react-router'
 import {
   Activity,
@@ -6,6 +6,7 @@ import {
   BookOpenCheck,
   ChartNoAxesColumnIncreasing,
   ChevronRight,
+  Compass,
   FlaskConical,
   LayoutDashboard,
   LibraryBig,
@@ -20,6 +21,9 @@ import {
 import Overview, { SimulatorDirectory } from './Overview'
 import { readStored, useStorageLimited, writeStored } from './storage'
 import { benches } from './tools'
+import WorkspaceBoundary from './WorkspaceBoundary'
+import { FirstVisitGuide, Walkthrough } from './Walkthrough'
+import { directorySteps, simulatorSteps, siteSteps, troubleshootingSteps } from './walkthroughs'
 import OfflinePanel from './OfflinePanel'
 import { SavedNotes } from './StudyNotes'
 import '../styles/learning.css'
@@ -100,7 +104,35 @@ function Settings({ theme, change }: { theme: string; change: (theme: string) =>
   )
 }
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search, key: locationKey } = useLocation()
+  const [welcomeEntry, setWelcomeEntry] = useState(() =>
+    readStored('walkthrough-seen', false) ? null : locationKey,
+  )
+  const [tour, setTour] = useState<{ scope: 'site' | 'page'; entry: string } | null>(null)
+  const bench = benches.find((item) => pathname.replace(/\/$/, '') === '/simulators/' + item.id)
+  const directory = pathname.replace(/\/$/, '') === '/simulators'
+  const troubleshooting = pathname.replace(/\/$/, '') === '/troubleshooting'
+  const pageSteps = bench
+    ? simulatorSteps[bench.id]
+    : directory
+      ? directorySteps
+      : troubleshooting
+        ? troubleshootingSteps
+        : siteSteps
+  const siteTour = tour?.scope === 'site' || pageSteps === siteSteps
+  function startTour(scope: 'site' | 'page') {
+    setWelcomeEntry(null)
+    setTour({ scope, entry: locationKey })
+  }
+  useEffect(() => {
+    if (welcomeEntry === locationKey) writeStored('walkthrough-seen', true)
+    else if (welcomeEntry !== null) setWelcomeEntry(null)
+    if (tour && tour.entry !== locationKey) setTour(null)
+  }, [locationKey, welcomeEntry, tour])
+  // The circuit tabs share one project and undo history.
+  const boundaryKey = /^\/simulators\/(wiring|power|can|meter|logs)\/?$/.test(pathname)
+    ? 'circuit' + search
+    : pathname
   const [theme, setTheme] = useState(() =>
     readStored<string>('theme', 'dark') === 'light' ? 'light' : 'dark',
   )
@@ -148,9 +180,7 @@ export default function App() {
   const current = navigation
     .flatMap((n) => n.links)
     .find((n) => (n.path === '/' ? pathname === '/' : pathname.startsWith(n.path)))
-  const toolTitle = pathname.startsWith('/simulators/')
-    ? benches.find((b) => b.id === pathname.split('/')[2])?.title
-    : null
+  const toolTitle = bench?.title
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
@@ -268,17 +298,39 @@ export default function App() {
               (current?.title ?? 'Page')
             )}
           </div>
+          <button
+            type="button"
+            className="btn walkthrough-launch"
+            aria-haspopup="dialog"
+            onClick={() => startTour('page')}
+          >
+            <Compass size={15} aria-hidden /> Walkthrough
+          </button>
           <div className="season">
             <i /> 2027 season
           </div>
         </header>
         <main id="main" tabIndex={-1}>
+          {welcomeEntry === locationKey && (
+            <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
+          )}
+          {tour?.entry === locationKey && (
+            <Walkthrough
+              name={
+                siteTour
+                  ? 'Site walkthrough'
+                  : (bench?.title ?? (troubleshooting ? 'Troubleshooting lab' : 'Simulator directory'))
+              }
+              steps={siteTour ? siteSteps : pageSteps}
+              onClose={() => setTour(null)}
+            />
+          )}
           {limited && (
             <p role="status" className="storage-notice">
               Browser storage is unavailable. Changes last for this session.
             </p>
           )}
-          <Suspense fallback={<p className="page">Opening workspace…</p>}>
+          <WorkspaceBoundary key={boundaryKey} route={pathname + search}>
             <Routes>
               <Route path="/" element={<Overview />} />
               <Route path="/learn" element={<LearnPage />} />
@@ -327,7 +379,7 @@ export default function App() {
               />
             </Routes>
             {pathname === '/progress' && <SavedNotes />}
-          </Suspense>
+          </WorkspaceBoundary>
         </main>
       </div>
     </div>

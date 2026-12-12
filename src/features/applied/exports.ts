@@ -1,3 +1,18 @@
+import {
+  deviceAngle,
+  turnedPoint,
+  turnedSide,
+  turnedSize,
+  turnTransform,
+  type Side,
+} from '../../hardware/orientation'
+import {
+  mountedPosition,
+  workspaceModules,
+  schematicWidth,
+  schematicHeight,
+  schematicPin,
+} from '../simulators/deviceGeometry'
 import { routingObstacles, routeWire, svgWirePath, type Point } from '../simulators/wireRouting'
 import { architectureProfiles, hardwareProfiles } from '../../hardware/profiles'
 import { reviewRules, type Edition } from '../../engine/rules/season'
@@ -59,7 +74,7 @@ export function documentProject(p: Project) {
     ]),
     [],
     [
-      'Conductor',
+      'Wire or cable',
       'From',
       'To',
       'Gauge (AWG)',
@@ -68,16 +83,21 @@ export function documentProject(p: Project) {
       'From connector',
       'To connector',
     ],
-    ...p.wires.map((w) => [
-      w.id,
-      w.a,
-      w.b,
-      w.awg,
-      w.lengthM,
-      w.extraOhms,
-      (w as BenchWire).connectorA ?? 'Unspecified',
-      (w as BenchWire).connectorB ?? 'Unspecified',
-    ]),
+    ...p.wires.map((w) => {
+      const jack = w.a.split(':')[1]
+      const cable = ['ethernet', 'aux1', 'aux2', 'rsl'].includes(jack)
+      const plug = jack === 'rsl' ? 'RSL harness' : 'RJ45'
+      return [
+        w.id,
+        w.a,
+        w.b,
+        cable ? null : w.awg,
+        w.lengthM,
+        cable ? null : w.extraOhms,
+        cable ? plug : ((w as BenchWire).connectorA ?? 'Unspecified'),
+        cable ? plug : ((w as BenchWire).connectorB ?? 'Unspecified'),
+      ]
+    }),
     [],
     ['Inspection observations', 'Severity', 'Description'],
     ...s.findings.map((f) => [f.code, f.severity, f.message]),
@@ -89,33 +109,42 @@ export function documentProject(p: Project) {
   ])
 }
 export function schematicSvg(project: Project) {
-  type Endpoint = { x: number; y: number; side: -1 | 1; signal: Signal }
+  type Endpoint = { x: number; y: number; side: Side; signal: Signal }
   const styles: Record<Signal, { color: string; dash: string }> = {
     positive: { color: '#aa2630', dash: '' },
     negative: { color: '#353e46', dash: '3 3' },
     phaseA: { color: '#9b3827', dash: '' },
     phaseB: { color: '#566574', dash: '6 2' },
     phaseC: { color: '#65726c', dash: '8 2 2 2' },
+    ethernet: { color: '#276ba3', dash: '14 3' },
+    rsl: { color: '#a76715', dash: '5 2 1 2' },
     encoder: { color: '#76469a', dash: '4 3' },
     high: { color: '#875900', dash: '7 3' },
     low: { color: '#177353', dash: '8 3 2 3' },
   }
   const points = new Map<string, Endpoint>()
-  const boxes = project.devices.map((d) => {
+  const modules = workspaceModules(project.devices)
+  const boxes = project.devices.map((device) => {
+    const d = device.mk5i
+      ? {
+          ...device,
+          ...mountedPosition(device, modules.get(device.mk5i.id)!, project.architecture, false),
+        }
+      : device
     const ports = diagramTerminals(d, project.architecture)
-    const rows = { '-1': 0, '1': 0 }
-    const width = Math.max(175, d.name.length * 7.2 + 15)
-    for (const [index, port] of ports.entries()) {
-      const side = index % 2 === 0 ? -1 : 1
-      const row = rows[side]++
+    const h = schematicHeight(ports.length),
+      angle = deviceAngle(d)
+    for (const [i, port] of ports.entries()) {
+      const base = schematicPin(i),
+        p = turnedPoint(base.x, base.y, schematicWidth, h, angle)
       points.set(d.id + ':' + port.id, {
-        side,
+        x: d.x + p.x,
+        y: d.y + p.y,
         signal: port.signal,
-        x: d.x + (side === 1 ? width : 0),
-        y: d.y + 37 + row * 15,
+        side: turnedSide(base.side, angle),
       })
     }
-    return { ...d, ports, width, height: 47 + 15 * Math.max(rows['1'], rows['-1']) }
+    return { ...d, ports, h, angle, ...turnedSize(schematicWidth, h, angle) }
   })
   const routed: Point[] = []
   const obstacles = boxes.map((b) => ({
@@ -126,6 +155,7 @@ export function schematicSvg(project: Project) {
     bottom: b.y + b.height,
   }))
   const lanes = Array.from({ length: 5 }, (_, i) => routingObstacles(obstacles, i))
+  const overlay: string[] = []
   const wires = project.wires
     .map((w, i) => {
       const a = points.get(w.a),
@@ -134,7 +164,7 @@ export function schematicSvg(project: Project) {
       const contact = (point: Endpoint, address: string) => ({
         ...point,
         device: address.split(':')[0],
-        side: point.side === 1 ? ('right' as const) : ('left' as const),
+        side: point.side,
       })
       const result = routeWire(
         contact(a, w.a),
@@ -146,7 +176,12 @@ export function schematicSvg(project: Project) {
       routed.push(...result.points)
       const path = svgWirePath(result.points)
       const style = styles[a.signal]
-      return `<path d="${path}" fill="none" stroke="${style.color}" stroke-dasharray="${style.dash}" stroke-width="1.5"><title>${escapeXml(w.id + ' · ' + w.a + ' to ' + w.b)}</title></path>`
+      const markup = `<path d="${path}" fill="none" stroke="${style.color}" stroke-dasharray="${style.dash}" stroke-width="1.5"><title>${escapeXml(w.id + ' · ' + w.a + ' to ' + w.b)}</title></path>`
+      if (w.route?.some((p) => p.through?.length)) {
+        overlay.push(markup)
+        return ''
+      }
+      return markup
     })
     .join('')
   const minX = routed.reduce((v, p) => Math.min(v, p.x), Math.min(0, ...boxes.map((b) => b.x))) - 95
@@ -158,16 +193,16 @@ export function schematicSvg(project: Project) {
   const nodes = boxes
     .map((b) => {
       const labels = b.ports
-        .map((port) => {
-          const pt = points.get(b.id + ':' + port.id)!
-          const x = pt.x - pt.side * 7
-          return `<circle cx="${pt.x}" cy="${pt.y}" r="3" fill="${styles[pt.signal].color}"/><text x="${x}" y="${pt.y + 3}" font-size="9" text-anchor="${pt.side === 1 ? 'end' : 'start'}">${escapeXml(port.label)}</text>`
+        .map((port, i) => {
+          const pt = schematicPin(i),
+            right = pt.side === 'right'
+          return `<circle cx="${pt.x}" cy="${pt.y}" r="3" fill="${styles[port.signal].color}"/><text x="${pt.x + (right ? -7 : 7)}" y="${pt.y + 3}" font-size="9" text-anchor="${right ? 'end' : 'start'}">${escapeXml(port.label)}</text>`
         })
         .join('')
-      return `<g><rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="white" stroke="#38413d"/><text x="${b.x + 7}" y="${b.y + 16}">${escapeXml(b.name)}</text>${labels}</g>`
+      return `<g transform="translate(${b.x} ${b.y}) ${turnTransform(schematicWidth, b.h, b.angle)}"><rect width="${schematicWidth}" height="${b.h}" fill="white" stroke="#38413d"/><text x="7" y="20" font-size="${Math.min(11, 270 / b.name.length)}">${escapeXml(b.name)}</text>${labels}</g>`
     })
     .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}" font-family="monospace" font-size="11"><title>${escapeXml(project.name)}</title><rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="white"/><text x="${minX + 12}" y="${minY + 23}" font-size="15">${escapeXml(project.name)}</text>${wires}${nodes}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}" font-family="monospace" font-size="11"><title>${escapeXml(project.name)}</title><rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="white"/><text x="${minX + 12}" y="${minY + 23}" font-size="15">${escapeXml(project.name)}</text>${wires}${nodes}${overlay.join('')}</svg>`
 }
 
 /** A portable worksheet. The mentor records observations on the actual assembly. */

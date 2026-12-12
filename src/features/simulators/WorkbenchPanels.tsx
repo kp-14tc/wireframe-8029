@@ -1,3 +1,5 @@
+import { rotateModule, rotationEdit } from './deviceGeometry'
+import { deviceAngle } from '../../hardware/orientation'
 import { HardwarePortrait } from './HardwarePortrait'
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -254,11 +256,32 @@ function DeviceInspector({
         <span className="eyebrow">{spec?.group}</span>
         <strong>{device.name}</strong>
       </div>
+      <button
+        className="btn"
+        onClick={() => editDevice(rotationEdit(device, project.architecture, realistic))}
+      >
+        <RotateCw size={15} aria-hidden /> Rotate 90° · {deviceAngle(device)}°
+      </button>
+      {device.mk5i && (
+        <button
+          className="btn"
+          onClick={() =>
+            update((current) => ({
+              ...current,
+              devices: rotateModule(current.devices, device.mk5i!.id),
+            }))
+          }
+        >
+          <RotateCw size={15} aria-hidden /> Rotate module 90°
+        </button>
+      )}
       {realistic && (
         <div className="sim-inspector-portrait">
           <HardwarePortrait
             kind={device.kind}
+            mounted={!!device.mk5i}
             architecture={project.architecture}
+            angle={deviceAngle(device)}
             breakerOpen={device.breakerOpen}
           />
         </div>
@@ -327,7 +350,8 @@ function DeviceInspector({
           onChange={(loadA) => editDevice({ loadA })}
         />
       )}
-      {!isNeo(device.kind) && device.kind !== 'terminator' && (
+      {device.kind === 'rsl' && <p>Signal light · {state?.powered ? 'powered by controller' : 'off'}</p>}
+      {!isNeo(device.kind) && device.kind !== 'terminator' && device.kind !== 'rsl' && (
         <div className="sim-readout-grid">
           <div>
             <span>Supply voltage</span>
@@ -499,13 +523,6 @@ function DeviceInspector({
           )
         })}
       </div>
-      <button
-        className="btn"
-        aria-pressed={Boolean(device.rotated)}
-        onClick={() => editDevice({ rotated: !device.rotated })}
-      >
-        <RotateCw size={15} aria-hidden /> Rotate terminal layout
-      </button>
       <details className="sim-specifications">
         <summary>Specifications and sources</summary>
         <p>{device.kind === 'controller' ? architecture.manufacturer : profile.manufacturer}</p>
@@ -576,7 +593,7 @@ function WireInspector({
     const a = changes.a ?? wire.a
     const b = changes.b ?? wire.b
     if (!canConnect(project, a, b, wire.id)) {
-      setMessage('Choose distinct terminals without an existing wire between them.')
+      setMessage('Choose compatible, available terminals. Each cable jack accepts one plug.')
       return
     }
     setMessage('')
@@ -585,16 +602,25 @@ function WireInspector({
       wires: current.wires.map((item) => (item.id === wire.id ? { ...item, ...changes } : item)),
     }))
   }
+  const signal = terminalOptions(project).find((p) => p.address === wire.a)?.signal
+  const cable = signal === 'ethernet' || signal === 'rsl'
   const reading = simulation.wireReadings[wire.id]
   return (
     <>
       <div className="sim-side-header">
         <span className="eyebrow">Conductor</span>
-        <strong>Wire properties</strong>
+        <strong>{cable ? signalStyle[signal].label : 'Wire properties'}</strong>
+        {cable && (
+          <p>
+            {signal === 'rsl'
+              ? 'Two-pin controller output to the signal light.'
+              : 'RJ45 patch cable. The radio AUX ports are modeled with passive PoE switched off.'}
+          </p>
+        )}
         <p className="sim-muted">
-          Double-click the wire to add a bend. Drag a bar to shift a wire segment. Drag a diamond to move
-          a bend, or double-click it to remove it. Focus a handle and use the arrow keys for fine
-          adjustments.
+          A bend or segment dragged over a component stays there. Double-click the wire to add a bend.
+          Drag a bar to shift a wire segment. Drag a diamond to move a bend, or double-click it to remove
+          it. Focus a handle and use the arrow keys for fine adjustments.
         </p>
       </div>
       {!!wire.route?.length && (
@@ -619,49 +645,54 @@ function WireInspector({
           {message}
         </p>
       )}
-      {(['A', 'B'] as const).map((end) => {
-        const property = end === 'A' ? 'connectorA' : 'connectorB'
-        return (
-          <label key={end} className="sim-field">
-            <span>Endpoint {end} connector</span>
-            <select
-              value={wire[property] ?? 'none'}
-              onChange={(event) =>
-                editWire({ [property]: event.target.value as keyof typeof connectorLabels })
-              }
-            >
-              {Object.entries(connectorLabels).map(([id, label]) => (
-                <option value={id} key={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )
-      })}
+      {!cable &&
+        (['A', 'B'] as const).map((end) => {
+          const property = end === 'A' ? 'connectorA' : 'connectorB'
+          return (
+            <label key={end} className="sim-field">
+              <span>Endpoint {end} connector</span>
+              <select
+                value={wire[property] ?? 'none'}
+                onChange={(event) =>
+                  editWire({ [property]: event.target.value as keyof typeof connectorLabels })
+                }
+              >
+                {Object.entries(connectorLabels).map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        })}
+      {!cable && (
+        <NumericField
+          label="Conductor gauge (AWG)"
+          value={wire.awg}
+          min={0}
+          max={40}
+          onChange={(awg) => editWire({ awg })}
+        />
+      )}
       <NumericField
-        label="Conductor gauge (AWG)"
-        value={wire.awg}
-        min={0}
-        max={40}
-        onChange={(awg) => editWire({ awg })}
-      />
-      <NumericField
-        label="Conductor length (m)"
+        label={cable ? 'Cable length (m)' : 'Conductor length (m)'}
         value={wire.lengthM}
         min={0}
         max={100}
         step={0.01}
         onChange={(lengthM) => editWire({ lengthM })}
       />
-      <NumericField
-        label="Added connection resistance (mΩ)"
-        value={Math.round(wire.extraOhms * 1000000) / 1000}
-        min={0}
-        max={10000}
-        step={0.001}
-        onChange={(milliOhms) => editWire({ extraOhms: milliOhms / 1000 })}
-      />
+      {!cable && (
+        <NumericField
+          label="Added connection resistance (mΩ)"
+          value={Math.round(wire.extraOhms * 1000000) / 1000}
+          min={0}
+          max={10000}
+          step={0.001}
+          onChange={(milliOhms) => editWire({ extraOhms: milliOhms / 1000 })}
+        />
+      )}
       {reading && (
         <div className="sim-readout-grid">
           <div>

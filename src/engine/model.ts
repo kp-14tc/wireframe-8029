@@ -1,5 +1,6 @@
 import type {
   Architecture,
+  Signal,
   Device,
   DeviceKind,
   Project,
@@ -68,10 +69,10 @@ export const architectureLabels: Record<Architecture, string> = {
 
 export const canPort = (bus: number, signal: 'high' | 'low') => `can${bus}-${signal}`
 
-function canPair(bus: number, label = 'CAN'): Terminal[] {
+function canPair(bus: number, label = 'CAN', prefix = 'can' + bus): Terminal[] {
   return [
-    { id: canPort(bus, 'high'), label: `${label} H`, signal: 'high', bus },
-    { id: canPort(bus, 'low'), label: `${label} L`, signal: 'low', bus },
+    { id: prefix + '-high', label: `${label} H`, signal: 'high', bus },
+    { id: prefix + '-low', label: `${label} L`, signal: 'low', bus },
   ]
 }
 
@@ -99,13 +100,28 @@ export const motorTerminals: Terminal[] = [
   { id: 'encoder', label: 'Encoder · 6 pin', signal: 'encoder' },
 ]
 
+export const isHarness = (signal: Signal) => signal === 'ethernet' || signal === 'rsl'
+const ethernet: Terminal = { id: 'ethernet', label: 'Ethernet', signal: 'ethernet' }
+const rsl: Terminal = { id: 'rsl', label: 'RSL · 2 pin', signal: 'rsl' }
+
 export function terminals(device: ElectricalDevice, architecture: Architecture): Terminal[] {
   switch (device.kind) {
     case 'battery':
-    case 'radio':
     case 'camera':
-    case 'vision':
       return supply
+    case 'vision':
+      return [...supply, ethernet]
+    case 'radio':
+      return [
+        ...supply,
+        ...['aux1', 'aux2'].map((id): Terminal => ({
+          id,
+          label: id.toUpperCase() + ' · Ethernet',
+          signal: 'ethernet',
+        })),
+      ]
+    case 'rsl':
+      return [rsl]
     case 'breaker':
       return [
         { id: 'in', label: 'Battery +', signal: 'positive' },
@@ -136,6 +152,8 @@ export function terminals(device: ElectricalDevice, architecture: Architecture):
       return [
         ...supply,
         ...architectureProfiles[architecture].buses.flatMap((bus) => canPair(bus.id, bus.label)),
+        ethernet,
+        rsl,
       ]
     case 'terminator':
       return canPair(1)
@@ -144,8 +162,9 @@ export function terminals(device: ElectricalDevice, architecture: Architecture):
       return motorTerminals
     case 'spark':
       return [...supply, ...canPair(1), ...motorTerminals]
-    case 'talon':
     case 'cancoder':
+      return [...supply, ...canPair(1, 'CAN A'), ...canPair(1, 'CAN B', 'can-thru')]
+    case 'talon':
     case 'pigeon2':
       return [...supply, ...canPair(1)]
   }

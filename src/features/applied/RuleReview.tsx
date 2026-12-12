@@ -1,13 +1,11 @@
 import '../../styles/applied.css'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { readStored } from '../../app/storage'
 import { reviewRules, ruleEditions, type Edition } from '../../engine/rules/season'
-import { makeProject } from '../../engine'
-import { validateProject } from '../simulators/benchModel'
+import { generalWorkbenchDraft } from '../simulators/mk5iRobot'
 export default function RuleReview() {
   const [edition, setEdition] = useState<Edition>(2027)
-  const [project] = useState(() => validateProject(readStored('workbench-draft', null)) ?? makeProject())
+  const [project] = useState(generalWorkbenchDraft)
   return (
     <section className="page applied">
       <Link className="eyebrow" to="/reference">

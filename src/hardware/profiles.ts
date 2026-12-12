@@ -221,6 +221,14 @@ export const hardwareProfiles: Record<DeviceKind, HardwareProfile> = {
     description: 'Passive resistance between CAN High and CAN Low.',
     sources: ['wiring'],
   },
+  rsl: {
+    label: 'Robot signal light',
+    manufacturer: 'Representative FRC RSL',
+    nominalLoadA: 0,
+    description:
+      'Two-wire lamp harness from the dedicated controller output. The workbench checks the connection and controller power.',
+    sources: ['control', 'systemcoreCables'],
+  },
   radio: {
     label: 'VH-109 radio',
     manufacturer: 'Vivid-Hosting',
@@ -249,7 +257,7 @@ export const hardwareProfiles: Record<DeviceKind, HardwareProfile> = {
     maximumV: 16,
     can: { manufacturer: 'CTRE', type: 'encoder', rateHz: 50, maxId: 62 },
     description:
-      'Magnetic encoder represented as a powered CAN node. The circuit model evaluates discovery without estimating shaft position.',
+      'The wired CANcoder has red and black power leads and two CAN pairs. Each pair has a yellow H and a green L. Either pair can connect to the previous device and the other to the next. The simulator models discovery but does not estimate shaft position.',
     sources: ['cancoder', 'cancoderSpecs', 'address'],
   },
   neo: {

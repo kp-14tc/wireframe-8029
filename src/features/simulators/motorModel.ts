@@ -1,3 +1,4 @@
+import { z } from 'zod'
 export const motors = {
   neo: {
     label: 'REV SPARK Flex · NEO Vortex',
@@ -52,6 +53,39 @@ export const initialMotorConfig: MotorConfig = {
   offset: 0,
   neutral: 'coast',
   sensor: 'relative',
+}
+const savedConfig = z
+  .object({
+    motor: z.enum(['neo', 'neo11', 'neo550', 'kraken']),
+    limit: z.number().min(0).max(350),
+    invert: z.boolean(),
+    reverseSensor: z.boolean(),
+    offset: z.number().min(-180).max(180),
+    neutral: z.enum(['coast', 'brake']),
+    sensor: z.enum(['relative', 'absolute']),
+  })
+  .partial()
+export function loadMotorConfig(value: unknown): MotorConfig {
+  const saved = savedConfig.safeParse(value)
+  return saved.success ? { ...initialMotorConfig, ...saved.data } : initialMotorConfig
+}
+
+export const stepSeconds = 0.05
+export const wrapDegrees = (angle: number) => (((angle % 360) + 540) % 360) - 180
+
+// Invert the same voltage/speed relationship used by motorPoint. Feedback
+// corrects the remaining speed error at each 50 ms observation.
+export function feedbackDuty(
+  motor: (typeof motors)[MotorChoice],
+  rpm: number,
+  voltage: number,
+  load: number,
+) {
+  if (!voltage || !rpm) return 0
+  const resistance = 12 / motor.stallA
+  const current = motor.noLoadA + (load * (motor.stallA - motor.noLoadA)) / motor.stallNm
+  const backEmf = (Math.abs(rpm) * (12 - motor.noLoadA * resistance)) / motor.rpm
+  return (Math.sign(rpm) * (backEmf + current * resistance)) / voltage
 }
 export function bound(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))

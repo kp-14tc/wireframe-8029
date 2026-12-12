@@ -1,3 +1,4 @@
+import { isHarness } from '../../engine/model'
 import { maxRoutePins } from './wireRouting'
 import { z } from 'zod'
 import { architectureLabels, makeProject, terminals } from '../../engine'
@@ -13,14 +14,19 @@ export const connectorLabels = {
 }
 type Connector = keyof typeof connectorLabels
 export type BenchWire = Wire & { connectorA?: Connector; connectorB?: Connector }
-export type BenchDevice = ElectricalDevice & { rotated?: boolean }
+export type BenchDevice = ElectricalDevice
 
 export function diagramTerminals(device: BenchDevice, architecture: Architecture) {
-  const pins = terminals(device, architecture)
-  return device.rotated ? [...pins].reverse() : pins
+  return terminals(device, architecture)
 }
 
 export const deviceKinds: { kind: DeviceKind; name: string; group: string; description: string }[] = [
+  {
+    kind: 'rsl',
+    name: 'Robot signal light',
+    group: 'Control',
+    description: 'Amber status lamp with controller harness',
+  },
   { kind: 'battery', name: '12 V battery', group: 'Power', description: 'Robot power source' },
   { kind: 'breaker', name: 'Main breaker', group: 'Power', description: 'Main power disconnect' },
   { kind: 'pdh', name: 'REV PDH', group: 'Power', description: 'Power distribution hub' },
@@ -60,13 +66,13 @@ export const deviceKinds: { kind: DeviceKind; name: string; group: string; descr
     kind: 'radio',
     name: 'VH-109 radio',
     group: 'Network',
-    description: 'Field communications power load',
+    description: 'DC-powered radio with two data-only AUX Ethernet jacks',
   },
   {
     kind: 'vision',
     name: 'Limelight 3G',
     group: 'Network',
-    description: 'Vision coprocessor power load',
+    description: 'Vision coprocessor with Ethernet and separate DC power',
   },
   { kind: 'cancoder', name: 'CANcoder', group: 'Network', description: 'CAN absolute encoder' },
   { kind: 'pigeon2', name: 'Pigeon 2.0', group: 'Network', description: 'Powered CAN inertial sensor' },
@@ -82,6 +88,8 @@ export const signalStyle: Record<
   Signal,
   { label: string; short: string; color: string; dash?: string }
 > = {
+  ethernet: { label: 'Ethernet patch cable', short: 'ETH', color: '#70bfff', dash: '14 3' },
+  rsl: { label: 'Signal light harness', short: 'RSL', color: '#ffa766', dash: '5 2 1 2' },
   positive: { label: 'DC positive', short: '+', color: '#fc726e' },
   negative: { label: 'DC return', short: '−', color: '#a2aebb', dash: '3 4' },
   high: { label: 'CAN High', short: 'H', color: '#ffd16d', dash: '9 4' },
@@ -138,6 +146,23 @@ export function connects(a: string, b: string, wire: Wire) {
 
 export function canConnect(project: Project, a: string, b: string, ignore?: string) {
   if (a === b || !a || !b) return false
+  function endpoint(address: string) {
+    const { deviceId, terminalId } = splitAddress(address)
+    const device = project.devices.find((d) => d.id === deviceId)
+    const terminal = device && terminals(device, project.architecture).find((t) => t.id === terminalId)
+    return device && terminal ? { device, terminal } : null
+  }
+  const first = endpoint(a),
+    second = endpoint(b)
+  if (!first || !second) return false
+  const signal = first.terminal.signal
+  if (isHarness(signal) || isHarness(second.terminal.signal)) {
+    if (signal !== second.terminal.signal || first.device.id === second.device.id) return false
+    if (signal === 'rsl' && first.device.kind === second.device.kind) return false
+    return !project.wires.some(
+      (w) => w.id !== ignore && [w.a, w.b].some((pin) => pin === a || pin === b),
+    )
+  }
   return !project.wires.some((wire) => wire.id !== ignore && connects(a, b, wire))
 }
 
@@ -198,6 +223,7 @@ const deviceSchema = z.object({
     'spark',
     'talon',
     'terminator',
+    'rsl',
     'radio',
     'vision',
     'cancoder',
@@ -211,12 +237,19 @@ const deviceSchema = z.object({
   y: z.number().min(-25000).max(25000),
   canId: z.number().int().min(0).max(62),
   loadA: z.number().min(0).max(500),
-  mk5i: z.object({ id: idSchema, role: z.enum(['drive', 'steer', 'encoder']) }).optional(),
+  mk5i: z
+    .object({
+      id: idSchema,
+      corner: z.enum(['fl', 'fr', 'rl', 'rr']).optional(),
+      role: z.enum(['drive', 'steer', 'encoder']),
+    })
+    .optional(),
   breakerOpen: z.boolean().optional(),
   currentLimitA: z.number().min(0).max(500).optional(),
   terminateCAN: z.boolean().optional(),
   branchBank: z.literal('all').optional(),
   rotated: z.boolean().optional(),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
   messageRateHz: z.number().min(0).max(10000).optional(),
   branchProtection: z
     .record(
@@ -230,7 +263,13 @@ const deviceSchema = z.object({
 })
 const wireSchema = z.object({
   route: z
-    .array(z.object({ x: z.number().min(-50000).max(50000), y: z.number().min(-50000).max(50000) }))
+    .array(
+      z.object({
+        x: z.number().min(-50000).max(50000),
+        y: z.number().min(-50000).max(50000),
+        through: z.array(idSchema).max(100).optional(),
+      }),
+    )
     .max(maxRoutePins)
     .optional(),
   id: idSchema,
@@ -260,11 +299,18 @@ export function validateProject(input: unknown): Project | null {
   const ids = new Set(project.devices.map((device) => device.id))
   const wireIds = new Set(project.wires.map((wire) => wire.id))
   if (ids.size !== project.devices.length || wireIds.size !== project.wires.length) return null
-  const addresses = new Set(terminalOptions(project).map((terminal) => terminal.address))
+  const addresses = new Map(
+    terminalOptions(project).map((terminal) => [terminal.address, terminal.signal]),
+  )
   const pairs = new Set<string>()
   for (const wire of project.wires) {
     const pair = [wire.a, wire.b].sort().join('|')
     if (!addresses.has(wire.a) || !addresses.has(wire.b) || wire.a === wire.b || pairs.has(pair))
+      return null
+    if (
+      [wire.a, wire.b].some((pin) => isHarness(addresses.get(pin)!)) &&
+      !canConnect(project, wire.a, wire.b, wire.id)
+    )
       return null
     pairs.add(pair)
   }

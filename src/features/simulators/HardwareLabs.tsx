@@ -7,16 +7,25 @@ import { hardwareSources } from '../../hardware/profiles'
 import { fixed } from './benchModel'
 import { NumericField } from './WorkbenchPanels'
 
-import { bound, initialMotorConfig, motorPoint, motors } from './motorModel'
+import {
+  bound,
+  loadMotorConfig,
+  motorPoint,
+  motors,
+  feedbackDuty,
+  wrapDegrees,
+  stepSeconds,
+} from './motorModel'
 import type { Control, MotorChoice, MotorConfig } from './motorModel'
 import { ContactDiagram, HarnessIdentification, workmanship } from './HarnessInspection'
 
 export function MotorLab() {
-  const [config, setConfig] = useState(() => readStored<MotorConfig>('motor-config', initialMotorConfig))
+  const [config, setConfig] = useState(() => loadMotorConfig(readStored('motor-config', null)))
   const [voltage, setVoltage] = useState(12)
   const [load, setLoad] = useState(0.3)
   const [mode, setMode] = useState<Control>('duty')
   const [target, setTarget] = useState(25)
+  const [steps, setSteps] = useState(0)
   const [position, setPosition] = useState(0)
   const [speed, setSpeed] = useState(0)
   const [temperature, setTemperature] = useState(22)
@@ -24,16 +33,14 @@ export function MotorLab() {
   const motor = motors[config.motor] ?? motors.neo
   const reportedPosition = position * (config.reverseSensor ? -1 : 1)
   const sensor =
-    config.sensor === 'absolute'
-      ? ((((reportedPosition + config.offset) % 360) + 540) % 360) - 180
-      : reportedPosition
+    config.sensor === 'absolute' ? wrapDegrees(reportedPosition + config.offset) : reportedPosition
   const sensorSpeed = speed * (config.reverseSensor ? -1 : 1)
-  const requested =
-    mode === 'duty'
-      ? target / 100
-      : mode === 'velocity'
-        ? (target - sensorSpeed) / motor.rpm
-        : (target - sensor) / 90
+  const positionError = config.sensor === 'absolute' ? wrapDegrees(target - sensor) : target - sensor
+  const desiredRpm =
+    mode === 'position'
+      ? (positionError * 0.6) / (6 * stepSeconds)
+      : target + (target - sensorSpeed) * 0.25
+  const requested = mode === 'duty' ? target / 100 : feedbackDuty(motor, desiredRpm, voltage, load)
   const point = motorPoint(
     motor,
     voltage,
@@ -57,9 +64,12 @@ export function MotorLab() {
 
   function step() {
     const updatedSpeed =
-      Math.abs(requested) < 0.01 ? speed * (config.neutral === 'brake' ? 0.15 : 0.7) : point.speed
+      mode === 'duty' && requested === 0
+        ? speed * (config.neutral === 'brake' ? 0.15 : 0.7)
+        : point.speed
+    setSteps((current) => current + 1)
     setSpeed(updatedSpeed)
-    setPosition((current) => current + updatedSpeed * 0.3)
+    setPosition((current) => current + updatedSpeed * 6 * stepSeconds)
     setTemperature((current) => current + ((point.heat - 0.65 * (current - 22)) * 0.05) / 65)
   }
 
@@ -197,6 +207,7 @@ export function MotorLab() {
             <button
               className="btn"
               onClick={() => {
+                setSteps(0)
                 setSpeed(0)
                 setPosition(0)
                 setTemperature(22)
@@ -214,6 +225,10 @@ export function MotorLab() {
               <Save size={15} aria-hidden /> Persist configuration
             </button>
           </div>
+          <p className="sim-muted">
+            Settings update the estimated operating point immediately. Each step advances the encoder and
+            temperature by 50 ms.
+          </p>
           {notice && <small role="status">{notice}</small>}
           <p className="sim-muted">
             CAN discovery and device numbers use the shared bench. Verify image, vendor library, and
@@ -254,6 +269,10 @@ export function MotorLab() {
             <div>
               <span>Mechanical output</span>
               <strong>{fixed(((Math.abs(point.speed) * Math.PI) / 30) * point.torque, 1)} W</strong>
+            </div>
+            <div>
+              <span>Encoder speed at {steps * 50} ms</span>
+              <strong data-testid="encoder-speed">{fixed(sensorSpeed, 0)} rpm</strong>
             </div>
             <div>
               <span>Encoder angle</span>
@@ -366,7 +385,7 @@ export function SmartIOLab() {
   } else if (!connected)
     output =
       mode === 'digital'
-        ? 'The signal is unplugged. The modeled digital bias determines its idle voltage.'
+        ? `Signal lead open. The pull-${bias} holds the input ${bias === 'up' ? 'high at 3.3 V' : 'low at 0 V'}.`
         : 'The input has no valid sensor signal.'
   else if (mode === 'pwm' && device === 'pulse')
     output = `Pulse width ${width} µs · ${fixed(width / 200, 2)}% of a 20 ms training period.`

@@ -3,7 +3,7 @@ import { seasonProfile } from '../hardware/profiles'
 import { analyzeCAN, canConductors, canTermination } from './can'
 import { graphProject, isPower, isCAN, resistanceBetween } from './graph'
 import type { ElectricalProject, ElectricalSimulation } from './model'
-import { isNeo, motorTerminals } from './model'
+import { isHarness, isNeo, motorTerminals } from './model'
 import { analyzePower } from './power'
 
 export {
@@ -53,6 +53,30 @@ export function simulate(project: ElectricalProject): ElectricalSimulation {
       })
   }
   const controllers = project.devices.filter((device) => device.kind === 'controller')
+  for (const d of project.devices.filter((d) => d.kind === 'rsl' || d.kind === 'radio')) {
+    const lamp = d.kind === 'rsl'
+    const peer = controllers.find((c) =>
+      project.wires.some((wire) => {
+        const pins = [wire.a, wire.b]
+        return (
+          pins.includes(c.id + (lamp ? ':rsl' : ':ethernet')) &&
+          (lamp
+            ? pins.includes(d.id + ':rsl')
+            : ['aux1', 'aux2'].some((p) => pins.includes(d.id + ':' + p)))
+        )
+      }),
+    )
+    if (lamp) states[d.id].powered = !!peer && states[peer.id].powered
+    if (!peer && (lamp || controllers.length))
+      findings.push({
+        code: lamp ? 'missing-rsl' : 'missing-radio-link',
+        device: d.id,
+        severity: 'warning',
+        message: lamp
+          ? d.name + ' needs a harness to the controller RSL output.'
+          : d.name + ' needs a data-only AUX Ethernet link to the controller.',
+      })
+  }
   if (controllers.length > 1)
     findings.push({
       code: 'multiple-controllers',
@@ -87,10 +111,18 @@ export function measure(
   red: string,
   black: string,
 ): { value: number | null; unit: string; note: string } {
-  const { nodes, conductors } = graphProject(project, [])
+  const { nodes, conductors, electricalNode } = graphProject(project, [])
   const unit = mode === 'voltage' ? 'V' : 'Ω'
   if (!nodes.has(red) || !nodes.has(black))
     return { value: null, unit, note: 'Select two valid terminals.' }
+  red = electricalNode(red)
+  black = electricalNode(black)
+  if ([red, black].some((a) => isHarness(nodes.get(a)!.signal)))
+    return {
+      value: null,
+      unit,
+      note: 'This connector represents a complete cable. Select an individual electrical terminal for a meter reading.',
+    }
   if (mode === 'voltage') {
     if (red === black) return { value: 0, unit, note: 'Both probes are at the same terminal.' }
     const { volts } = analyzePower(project, conductors, [])

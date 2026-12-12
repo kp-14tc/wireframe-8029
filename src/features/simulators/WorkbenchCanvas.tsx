@@ -1,3 +1,20 @@
+import { Mk5iPlate } from '../../hardware/Mk5iPlate'
+import { corners, mk5iScale, mk5iEnvelopeMm } from '../../hardware/mk5iLayout'
+import {
+  deviceAngle,
+  turnedPoint,
+  turnedSide,
+  turnedSize,
+  turnTransform,
+} from '../../hardware/orientation'
+import {
+  mountedPosition,
+  workspaceModules,
+  portraitGeometry,
+  schematicWidth,
+  schematicHeight,
+  schematicPin,
+} from './deviceGeometry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
@@ -26,9 +43,9 @@ import {
   Zap,
 } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { faceWidth, faceHeight, hardwarePorts, orientPort } from './hardwarePorts'
+import { faceHeight, faceWindow, hardwarePorts, orientPort } from './hardwarePorts'
 import { RoutedWire, type WireEdge } from './RoutedWire'
-import { routingObstacles, labelStrip, type BoardBox, type Point } from './wireRouting'
+import { routingObstacles, type BoardBox, type Point } from './wireRouting'
 import { movedPositions } from './swerveModule'
 import { HardwarePortrait } from './HardwarePortrait'
 import type { Architecture, DeviceKind, Project, Signal, Simulation } from '../../types/contracts'
@@ -44,22 +61,7 @@ import {
 
 export type BenchSelection = { type: 'device' | 'wire'; id: string } | null
 export type ComponentView = 'schematic' | 'realistic'
-export type ViewFilter = 'all' | 'power' | 'can' | 'motor'
-
-function portraitWidth(device: BenchDevice) {
-  if (device.mk5i || device.kind === 'breaker') return 218
-  if (device.kind === 'battery' || device.kind === 'pdh' || device.kind === 'pdp') return 224
-  return 248
-}
-
-function labelSide(device: BenchDevice, architecture: Architecture) {
-  const sides = Object.values(hardwarePorts(device.kind, architecture)).map(
-    (p) => orientPort(p, faceHeight(device.kind), device.rotated).side,
-  )
-  return sides.filter((s) => s === 'bottom').length > sides.filter((s) => s === 'top').length
-    ? 'top'
-    : 'bottom'
-}
+export type ViewFilter = 'all' | 'power' | 'can' | 'motor' | 'cables'
 
 export const deviceIcons = {
   battery: BatteryCharging,
@@ -70,6 +72,7 @@ export const deviceIcons = {
   spark: Zap,
   talon: Gauge,
   terminator: Network,
+  rsl: Zap,
   radio: Radio,
   vision: Camera,
   cancoder: RotateCw,
@@ -93,6 +96,8 @@ type DeviceNode = Node<
 
 function visibleSignal(signal: Signal, filter: ViewFilter) {
   if (filter === 'all') return true
+  if (signal === 'ethernet' || signal === 'rsl') return filter === 'cables'
+  if (filter === 'cables') return false
   const isCan = signal === 'high' || signal === 'low'
   const isSupply = signal === 'positive' || signal === 'negative'
   return filter === 'can' ? isCan : filter === 'power' ? isSupply : !isCan && !isSupply
@@ -102,16 +107,22 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
   const { device, architecture, state, filter, view } = data
   const Icon = deviceIcons[device.kind]
   const pins = diagramTerminals(device, architecture)
+  const angle = deviceAngle(device)
   const pinPairs = Math.ceil(pins.length / 2)
   const updateNodeInternals = useUpdateNodeInternals()
   useEffect(() => {
     updateNodeInternals(id)
-  }, [architecture, device.rotated, id, pinPairs, view, updateNodeInternals])
+  }, [architecture, angle, id, pinPairs, view, updateNodeInternals])
 
+  const corner = device.mk5i?.corner
+  const partName =
+    corner && device.name.startsWith(corners[corner].name + ' · ')
+      ? device.name.slice(corners[corner].name.length + 3).replace('Kraken X60', 'X60')
+      : device.name
   const heading = (
     <div className="sim-node-heading">
       <Icon size={17} aria-hidden />
-      <strong title={device.name}>{device.name}</strong>
+      <strong title={device.name}>{partName}</strong>
       {state && device.kind !== 'terminator' && (
         <span
           title={state.powered ? 'Powered' : 'Unpowered'}
@@ -122,16 +133,18 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
   )
   if (view === 'realistic') {
     const height = faceHeight(device.kind)
+    const face = faceWindow(device.kind, angle, !!device.mk5i)
+    const physical = portraitGeometry(device, architecture)
     const ports = hardwarePorts(device.kind, architecture)
     return (
       <div
-        data-label-side={labelSide(device, architecture)}
-        style={{ width: portraitWidth(device) }}
+        data-label-side={physical.labelSide}
+        style={{ width: physical.width }}
         className={`sim-physical-node ${selected ? 'sim-node-selected' : ''}`}
       >
-        <div className="sim-hardware-face" style={{ aspectRatio: `${faceWidth}/${height}` }}>
+        <div className="sim-hardware-face" style={{ height: physical.height }}>
           {pins.map((pin) => {
-            const p = orientPort(ports[pin.id], height, device.rotated)
+            const p = orientPort(ports[pin.id], height, angle)
             const signal = signalStyle[pin.signal]
             const label = device.name + ' · ' + pin.label + ' · ' + signal.label
             return (
@@ -163,10 +176,10 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
                 data-label={pin.label}
                 style={{
                   borderRadius: device.kind === 'talon' || device.kind === 'breaker' ? '50%' : undefined,
-                  left: (100 * p.x) / faceWidth + '%',
-                  top: (100 * p.y) / height + '%',
-                  width: (100 * p.diameter) / faceWidth + '%',
-                  height: (100 * p.diameter) / height + '%',
+                  left: (100 * (p.x - face.x)) / face.width + '%',
+                  top: (100 * (p.y - face.y)) / face.height + '%',
+                  width: (100 * p.diameter) / face.width + '%',
+                  height: (100 * p.diameter) / face.height + '%',
                   background: 'transparent',
                   color: signal.color,
                 }}
@@ -178,30 +191,46 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
       </div>
     )
   }
+  const height = schematicHeight(pins.length)
+  const size = turnedSize(schematicWidth, height, angle)
   return (
-    <div className={`sim-node ${selected ? 'sim-node-selected' : ''}`}>
-      {heading}
-      <div className="sim-node-terminals">
-        {pins.map((terminal, index) => {
-          const right = index % 2 === 1
-          const style = signalStyle[terminal.signal]
-          return (
+    <div className="sim-schematic-box" style={size}>
+      <div
+        className={`sim-node ${selected ? 'sim-node-selected' : ''}`}
+        style={{
+          width: schematicWidth,
+          height,
+          transformOrigin: '0 0',
+          transform: turnTransform(schematicWidth, height, angle, true),
+        }}
+      >
+        {heading}
+        <div className="sim-node-terminals">
+          {pins.map((t, i) => (
             <div
-              key={terminal.id}
-              className={`sim-node-terminal ${right ? 'sim-terminal-right' : ''} ${visibleSignal(terminal.signal, filter) ? '' : 'sim-dimmed'}`}
+              key={t.id}
+              className={`sim-node-terminal ${i % 2 ? 'sim-terminal-right' : ''} ${visibleSignal(t.signal, filter) ? '' : 'sim-dimmed'}`}
             >
-              <span>{terminal.label}</span>
-              <Handle
-                id={terminal.id}
-                type="source"
-                position={right ? Position.Right : Position.Left}
-                title={`${device.name} · ${terminal.label} · ${style.label}`}
-                style={{ background: style.color }}
-              />
+              <span>{t.label}</span>
             </div>
-          )
-        })}
+          ))}
+        </div>
       </div>
+      {pins.map((pin, i) => {
+        const base = schematicPin(i),
+          p = turnedPoint(base.x, base.y, schematicWidth, height, angle)
+        return (
+          <Handle
+            key={pin.id}
+            id={pin.id}
+            type="source"
+            position={turnedSide(base.side, angle) as Position}
+            className={'sim-schematic-pin ' + (visibleSignal(pin.signal, filter) ? '' : 'sim-dimmed')}
+            title={device.name + ' · ' + pin.label}
+            style={{ left: p.x, top: p.y, background: signalStyle[pin.signal].color }}
+          />
+        )
+      })}
     </div>
   )
 }
@@ -247,10 +276,16 @@ export default function WorkbenchCanvas({
 }: CanvasProps) {
   const flow = useRef<ReactFlowInstance<DeviceNode, WireEdge> | null>(null)
   const followBounds = useRef(true)
-  const previousLayout = useRef({ view, expanded })
+  const rotations = project.devices.map((d) => deviceAngle(d)).join(',')
+  const previousLayout = useRef({ view, expanded, rotations })
   useEffect(() => {
-    if (previousLayout.current.view === view && previousLayout.current.expanded === expanded) return
-    previousLayout.current = { view, expanded }
+    if (
+      previousLayout.current.view === view &&
+      previousLayout.current.expanded === expanded &&
+      previousLayout.current.rotations === rotations
+    )
+      return
+    previousLayout.current = { view, expanded, rotations }
     // Refit the overview once the new portrait heights have been measured.
     if (!flow.current || !followBounds.current) return
     let frame = requestAnimationFrame(() => {
@@ -259,7 +294,7 @@ export default function WorkbenchCanvas({
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [view, expanded])
+  }, [view, expanded, rotations])
   const [moving, setMoving] = useState<Record<string, XYPosition>>({})
   // React Flow hides unmeasured controlled nodes and drops their handle bounds.
   // Keep its reported geometry across project edits and transient drag positions.
@@ -270,12 +305,23 @@ export default function WorkbenchCanvas({
   )
   const selectedWire =
     selection?.type === 'wire' ? project.wires.find((w) => w.id === selection.id) : undefined
+  const modules = useMemo(() => workspaceModules(project.devices), [project.devices])
+  const plateDrag = useRef<{ id: string; start: XYPosition; original: XYPosition; zoom: number } | null>(
+    null,
+  )
   const baseNodes = useMemo(
     () =>
       project.devices.map<DeviceNode>((device) => ({
         id: device.id,
         type: 'device',
-        position: { x: device.x, y: device.y },
+        position: device.mk5i
+          ? mountedPosition(
+              device,
+              modules.get(device.mk5i.id)!,
+              project.architecture,
+              view === 'realistic',
+            )
+          : { x: device.x, y: device.y },
         measured: measured[device.id],
         data: {
           device,
@@ -295,6 +341,7 @@ export default function WorkbenchCanvas({
       })),
     [
       project.devices,
+      modules,
       project.architecture,
       measured,
       simulation.states,
@@ -305,7 +352,18 @@ export default function WorkbenchCanvas({
     ],
   )
   const nodes = useMemo(
-    () => baseNodes.map((node) => (moving[node.id] ? { ...node, position: moving[node.id] } : node)),
+    () =>
+      baseNodes.map((node) =>
+        moving[node.id]
+          ? {
+              ...node,
+              position: {
+                x: node.position.x + moving[node.id].x - node.data.device.x,
+                y: node.position.y + moving[node.id].y - node.data.device.y,
+              },
+            }
+          : node,
+      ),
     [baseNodes, moving],
   )
   const boxes = useMemo<BoardBox[]>(
@@ -316,21 +374,17 @@ export default function WorkbenchCanvas({
         top: n.position.y,
         right:
           n.position.x +
-          (n.measured?.width ?? (view === 'realistic' ? portraitWidth(n.data.device) : 182)),
+          (n.measured?.width ??
+            (view === 'realistic' ? portraitGeometry(n.data.device, project.architecture).width : 182)),
         bottom: n.position.y + (n.measured?.height ?? 100),
-        labelSide: view === 'realistic' ? labelSide(n.data.device, project.architecture) : undefined,
+        labelSide:
+          view === 'realistic'
+            ? portraitGeometry(n.data.device, project.architecture).labelSide
+            : undefined,
       })),
     [nodes, view, project.architecture],
   )
   const lanes = useMemo(() => Array.from({ length: 5 }, (_, i) => routingObstacles(boxes, i)), [boxes])
-  const modules = new Map<string, DeviceNode[]>()
-  for (const node of nodes) {
-    const group = node.data.device.mk5i
-    if (!group) continue
-    const members = modules.get(group.id)
-    if (members) members.push(node)
-    else modules.set(group.id, [node])
-  }
   const edges = useMemo(
     () =>
       project.wires.flatMap<WireEdge>((wire, lane) => {
@@ -416,7 +470,12 @@ export default function WorkbenchCanvas({
           }
           for (const change of changes) {
             if (change.type === 'position' && change.position) {
-              const position = change.position
+              const base = baseNodes.find((n) => n.id === change.id)
+              if (!base) continue
+              const position = {
+                x: base.data.device.x + change.position.x - base.position.x,
+                y: base.data.device.y + change.position.y - base.position.y,
+              }
               const positions = movedPositions(project.devices, change.id, position)
               setMoving((current) => ({ ...current, ...positions }))
               if (!change.dragging) {
@@ -460,38 +519,80 @@ export default function WorkbenchCanvas({
       >
         {modules.size > 0 && (
           <ViewportPortal>
-            {Array.from(modules, ([id, members]) => {
-              const left = Math.min(...members.map((n) => n.position.x)) - 8
-              const top = Math.min(...members.map((n) => n.position.y)) - 18
-              const width =
-                Math.max(...members.map((n) => n.position.x + (n.measured?.width ?? 214))) - left + 8
-              const height =
-                Math.max(...members.map((n) => n.position.y + (n.measured?.height ?? 130))) - top + 8
+            {Array.from(modules, ([id, frame]) => {
+              const d = frame.members.find((m) => m.mk5i!.role === 'encoder') ?? frame.members[0]
+              const corner = d.mk5i?.corner
+              const left = frame.x + (moving[d.id] ? moving[d.id].x - d.x : 0)
+              const top = frame.y + (moving[d.id] ? moving[d.id].y - d.y : 0)
+              const size = mk5iEnvelopeMm * mk5iScale
+              const title = (corner ? corners[corner].name + ' · ' : '') + 'SDS MK5i'
+              function destination(e: React.PointerEvent) {
+                const drag = plateDrag.current!
+                return {
+                  x: drag.original.x + (e.clientX - drag.start.x) / drag.zoom,
+                  y: drag.original.y + (e.clientY - drag.start.y) / drag.zoom,
+                }
+              }
               return (
                 <div
                   key={id}
-                  className={'sim-module-frame ' + (view === 'realistic' ? 'sim-module-plate' : '')}
+                  className="sim-module-frame nopan nodrag"
                   data-module-id={id}
-                  style={{ transform: `translate(${left}px,${top}px)`, width, height }}
+                  style={{ transform: `translate(${left}px,${top}px)`, width: size, height: size }}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return
+                    e.stopPropagation()
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    plateDrag.current = {
+                      id: d.id,
+                      start: { x: e.clientX, y: e.clientY },
+                      original: { x: d.x, y: d.y },
+                      zoom: flow.current?.getZoom() ?? 1,
+                    }
+                    onSelect({ type: 'device', id: d.id })
+                  }}
+                  onPointerMove={(e) => {
+                    if (plateDrag.current?.id === d.id)
+                      setMoving(movedPositions(project.devices, d.id, destination(e)))
+                  }}
+                  onPointerUp={(e) => {
+                    if (plateDrag.current?.id !== d.id) return
+                    const point = destination(e)
+                    plateDrag.current = null
+                    setMoving({})
+                    if (point.x !== d.x || point.y !== d.y) onMove(d.id, point)
+                  }}
+                  onPointerCancel={() => {
+                    plateDrag.current = null
+                    setMoving({})
+                  }}
                 >
                   {view === 'realistic' && (
-                    <svg viewBox="0 0 450 280" preserveAspectRatio="none" aria-hidden>
-                      <path
-                        d="M22 25h406l13 17v89l-24 22-59 12-39 53-36 34H158l-68-80-55-13-26-26V43Z"
-                        fill="#29343a"
-                        stroke="#626f73"
-                        strokeWidth="2"
-                      />
-                      <path d="M192 121h66l27 32-9 31H179l-12-25Z" fill="#151e22" stroke="#4a575e" />
-                      {[34, 416].map((x) => (
-                        <g key={x}>
-                          <circle cx={x} cy="43" r="5" fill="#141b1f" stroke="#899698" />
-                          <circle cx={x} cy="126" r="5" fill="#141b1f" stroke="#899698" />
-                        </g>
-                      ))}
+                    <svg viewBox={`0 0 ${mk5iEnvelopeMm} ${mk5iEnvelopeMm}`} aria-hidden>
+                      <Mk5iPlate angle={frame.angle} />
                     </svg>
                   )}
-                  <span>SDS MK5i</span>
+                  <button
+                    type="button"
+                    title="Drag to move the module, or use the arrow keys"
+                    aria-label={'Move ' + title}
+                    onKeyDown={(e) => {
+                      const step = e.shiftKey ? 20 : 5
+                      const delta: Record<string, number[]> = {
+                        ArrowUp: [0, -step],
+                        ArrowDown: [0, step],
+                        ArrowLeft: [-step, 0],
+                        ArrowRight: [step, 0],
+                      }
+                      if (delta[e.key]) {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        onMove(d.id, { x: d.x + delta[e.key][0], y: d.y + delta[e.key][1] })
+                      }
+                    }}
+                  >
+                    {title}
+                  </button>
                 </div>
               )
             })}
@@ -499,25 +600,30 @@ export default function WorkbenchCanvas({
         )}
         {view === 'realistic' && (
           <ViewportPortal>
-            {nodes.map((node) => (
-              <div
-                key={node.id}
-                className="sim-hardware-portrait"
-                data-device-id={node.id}
-                data-rotated={Boolean(node.data.device.rotated)}
-                style={{
-                  width: portraitWidth(node.data.device),
-                  transform: `translate(${node.position.x}px,${node.position.y + (labelSide(node.data.device, project.architecture) === 'top' ? labelStrip : 0)}px)`,
-                  aspectRatio: `${faceWidth}/${faceHeight(node.data.device.kind)}`,
-                }}
-              >
-                <HardwarePortrait
-                  architecture={node.data.architecture}
-                  kind={node.data.device.kind}
-                  breakerOpen={node.data.device.breakerOpen}
-                />
-              </div>
-            ))}
+            {nodes.map((node) => {
+              const face = portraitGeometry(node.data.device, project.architecture)
+              return (
+                <div
+                  key={node.id}
+                  className="sim-hardware-portrait"
+                  data-device-id={node.id}
+                  data-rotation={deviceAngle(node.data.device)}
+                  style={{
+                    width: face.width,
+                    height: face.height,
+                    transform: `translate(${node.position.x}px,${node.position.y + face.offset}px)`,
+                  }}
+                >
+                  <HardwarePortrait
+                    mounted={!!node.data.device.mk5i}
+                    architecture={node.data.architecture}
+                    kind={node.data.device.kind}
+                    angle={deviceAngle(node.data.device)}
+                    breakerOpen={node.data.device.breakerOpen}
+                  />
+                </div>
+              )
+            })}
           </ViewportPortal>
         )}
         <Background gap={21} size={1.15} color="#3a464c" />

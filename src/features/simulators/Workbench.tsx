@@ -26,6 +26,7 @@ import {
   validateProject,
 } from './benchModel'
 import { HardwareLibrary, Inspector } from './WorkbenchPanels'
+import { makeMk5iRobot } from './mk5iRobot'
 import { makeMk5i, movedPositions, type LibraryKind } from './swerveModule'
 import WorkbenchCanvas from './WorkbenchCanvas'
 import type { BenchSelection, ComponentView, ViewFilter } from './WorkbenchCanvas'
@@ -122,7 +123,7 @@ export function Workbench({
   function connect(a: string, b: string) {
     const next = appendWire(project, a, b)
     if (next === project) {
-      setNotice('These terminals are already connected.')
+      setNotice('Choose compatible, available terminals. Each cable jack accepts one plug.')
       return
     }
     update((current) => ({ ...current, wires: [...current.wires, next.wires[next.wires.length - 1]] }))
@@ -258,6 +259,14 @@ export function Workbench({
                   >
                     <Download size={15} aria-hidden /> Export project JSON
                   </button>
+                  {savedProjectKey === 'workbench-saved' && (
+                    <button
+                      className="sim-list-item"
+                      onClick={() => load(makeMk5iRobot(), 'Loaded the wired SDS MK5i drivetrain.')}
+                    >
+                      Load SDS MK5i robot
+                    </button>
+                  )}
                   <button
                     className="sim-list-item"
                     onClick={() =>
@@ -356,6 +365,7 @@ export function Workbench({
                   ['power', 'Power'],
                   ['can', 'CAN'],
                   ['motor', 'Motor'],
+                  ['cables', 'Cables'],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -437,7 +447,7 @@ export function Workbench({
       </div>
       <div className="sim-bench-footer">
         <span>
-          {project.devices.length} components · {project.wires.length} conductors
+          {project.devices.length} components · {project.wires.length} connections
         </span>
         <div>
           <span>

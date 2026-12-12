@@ -36,6 +36,8 @@ test('saves and reloads a wiring project, exports it and reverses an edit', asyn
 
 test('meter follows topology and disallows energized resistance', async ({ page }) => {
   await page.goto('/simulators/meter')
+  await page.getByText('Project actions', { exact: true }).click()
+  await page.getByRole('button', { name: 'Load reference robot', exact: true }).click()
   const reading = page.getByTestId('meter-reading')
   await expect(reading).toHaveText(/^12\.\d{3} V$/)
   await page.getByRole('button', { name: 'Ω', exact: true }).click()
@@ -168,11 +170,11 @@ test('schematic node drag persists and the selectable terminal form adds a wire'
         return saved.devices.find((device: { id: string }) => device.id === 'battery')?.x
       }),
     )
-    .toBeGreaterThan(30)
+    .toBeGreaterThan(440)
   await page.getByLabel('Start terminal', { exact: true }).selectOption('controller:can2-high')
-  await page.getByLabel('End terminal', { exact: true }).selectOption('terminator:can1-high')
+  await page.getByLabel('End terminal', { exact: true }).selectOption('end-2:can1-high')
   await page.getByRole('button', { name: 'Add wire', exact: true }).click()
-  await expect(page.getByText('18 conductors', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('68 connections', { exact: false }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Disconnect wire', exact: true })).toBeVisible()
 })
 

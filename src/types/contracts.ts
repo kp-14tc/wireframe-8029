@@ -8,6 +8,7 @@ export type DeviceKind =
   | 'spark'
   | 'talon'
   | 'terminator'
+  | 'rsl'
   | 'radio'
   | 'vision'
   | 'cancoder'
@@ -16,14 +17,28 @@ export type DeviceKind =
   | 'neo550'
   | 'camera'
 export type Signal =
-  'positive' | 'negative' | 'high' | 'low' | 'phaseA' | 'phaseB' | 'phaseC' | 'encoder'
+  | 'positive'
+  | 'negative'
+  | 'high'
+  | 'low'
+  | 'phaseA'
+  | 'phaseB'
+  | 'phaseC'
+  | 'encoder'
+  | 'ethernet'
+  | 'rsl'
 export interface Terminal {
   id: string
   label: string
   signal: Signal
   bus?: number
 }
+export type QuarterTurn = 0 | 90 | 180 | 270
+export type SwerveCorner = 'fl' | 'fr' | 'rl' | 'rr'
 export interface Device {
+  rotation?: QuarterTurn
+  /** Old project files stored a half-turn as a boolean. */
+  rotated?: boolean
   id: string
   kind: DeviceKind
   name: string
@@ -31,10 +46,15 @@ export interface Device {
   y: number
   canId: number
   loadA: number
-  mk5i?: { id: string; role: 'drive' | 'steer' | 'encoder' }
+  mk5i?: { id: string; corner?: SwerveCorner; role: 'drive' | 'steer' | 'encoder' }
+}
+export interface RoutePin {
+  x: number
+  y: number
+  through?: string[]
 }
 export interface Wire {
-  route?: { x: number; y: number }[]
+  route?: RoutePin[]
   id: string
   a: string
   b: string

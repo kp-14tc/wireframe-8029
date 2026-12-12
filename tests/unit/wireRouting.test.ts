@@ -74,3 +74,17 @@ it('keeps a narrow passage open between motor and distribution unit', () => {
   const path = routeWire({ device: 'pdh', x: 96, y: 99, side: 'bottom' }, b, [pdh, motor, ends[1]])
   assertClear(path.points, [motor])
 })
+
+it('keeps manually permitted bends and straight runs inside a component', () => {
+  const middle = block('middle', 80, 30, 140, 90),
+    boxes = [...ends, middle]
+  const pins = [
+    { x: 64, y: 52, through: ['middle'] },
+    { x: 156, y: 52, through: ['middle'] },
+  ]
+  const run = routeWire(a, b, boxes, pins)
+  expect(run.segments.some((s) => s.a.y === 52 && s.b.y === 52 && crosses(s.a, s.b, middle))).toBe(true)
+  const pin = { x: 105, y: 52, through: ['middle'] }
+  expect(routeWire(a, b, boxes, [pin]).pins).toEqual([pin])
+  assertClear(routeWire(a, b, boxes).points, [middle])
+})

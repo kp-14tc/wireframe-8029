@@ -32,7 +32,7 @@ test('constructs a new positive and return path from an empty workbench', async 
   ]) {
     await addWire(page, await addr(ak, at), await addr(bk, bt))
   }
-  await expect(page.getByText('4 components · 5 conductors', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 components · 5 connections', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Energize', exact: true }).click()
   await page.getByLabel('Red probe', { exact: true }).selectOption(await addr('controller', 'pos'))
   await page.getByLabel('Black probe', { exact: true }).selectOption(await addr('controller', 'neg'))

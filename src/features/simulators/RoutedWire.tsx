@@ -1,14 +1,22 @@
+import type { RoutePin } from '../../types/contracts'
 import { useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { BaseEdge, useReactFlow, type Edge, type EdgeProps } from '@xyflow/react'
-import { maxRoutePins, routeWire, svgWirePath, type BoardBox, type Point } from './wireRouting'
+import {
+  manualPin,
+  maxRoutePins,
+  routeWire,
+  svgWirePath,
+  type BoardBox,
+  type Point,
+} from './wireRouting'
 
 export type WireEdge = Edge<
   {
     boxes: BoardBox[]
-    pins: Point[]
+    pins: RoutePin[]
     obstacles: BoardBox[]
     realistic: boolean
-    onRoute: (id: string, pins: Point[]) => void
+    onRoute: (id: string, pins: RoutePin[]) => void
   },
   'routed'
 >
@@ -18,11 +26,11 @@ const length = (s: Segment) => Math.abs(s.a.x - s.b.x) + Math.abs(s.a.y - s.b.y)
 const middle = (s: Segment) => ({ x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 })
 const snap = (n: number) => Math.max(-50000, Math.min(50000, Math.round(n / 4) * 4))
 
-function movedGrip(grip: Grip, pins: Point[], delta: Point, displayed: Point[]) {
+function movedGrip(grip: Grip, pins: RoutePin[], delta: Point, displayed: Point[], boxes: BoardBox[]) {
   const next = [...pins]
   if ('pin' in grip) {
     const p = displayed[grip.pin]
-    next[grip.pin] = { x: snap(p.x + delta.x), y: snap(p.y + delta.y) }
+    next[grip.pin] = manualPin({ x: snap(p.x + delta.x), y: snap(p.y + delta.y) }, boxes)
   } else {
     const { a, b, leg } = grip.segment
     const vertical = a.x === b.x
@@ -36,7 +44,12 @@ function movedGrip(grip: Grip, pins: Point[], delta: Point, displayed: Point[]) 
     const step = { x: Math.sign(b.x - a.x) * inset, y: Math.sign(b.y - a.y) * inset }
     const first = reuseA ? a : { x: a.x + step.x, y: a.y + step.y }
     const last = reuseB ? b : { x: b.x - step.x, y: b.y - step.y }
-    next.splice(leg - Number(reuseA), Number(reuseA) + Number(reuseB), translate(first), translate(last))
+    next.splice(
+      leg - Number(reuseA),
+      Number(reuseA) + Number(reuseB),
+      manualPin(translate(first), boxes, translate(last)),
+      manualPin(translate(last), boxes, translate(first)),
+    )
   }
   return next.length <= maxRoutePins ? next : pins
 }
@@ -56,14 +69,14 @@ export function RoutedWire({
   data,
 }: EdgeProps<WireEdge>) {
   const { screenToFlowPosition } = useReactFlow()
-  const [preview, setPreview] = useState<Point[] | null>(null)
+  const [preview, setPreview] = useState<RoutePin[] | null>(null)
   const drag = useRef<{
     id: number
     grip: Grip
     start: Point
-    pins: Point[]
+    pins: RoutePin[]
     displayed: Point[]
-    next: Point[] | null
+    next: RoutePin[] | null
   } | null>(null)
   const group = useRef<SVGGElement>(null)
   const pins = preview ?? data!.pins
@@ -99,7 +112,7 @@ export function RoutedWire({
     const p = screenToFlowPosition({ x: e.clientX, y: e.clientY })
     const delta = { x: p.x - d.start.x, y: p.y - d.start.y }
     if (!d.next && Math.abs(delta.x) + Math.abs(delta.y) < 3) return
-    d.next = movedGrip(d.grip, d.pins, delta, d.displayed)
+    d.next = movedGrip(d.grip, d.pins, delta, d.displayed, data!.obstacles)
     setPreview(d.next)
   }
   function finish(save: boolean) {
@@ -121,7 +134,10 @@ export function RoutedWire({
       )
     else if (dx || dy) {
       const step = e.shiftKey ? 16 : 4
-      data!.onRoute(id, movedGrip(grip, pins, { x: dx * step, y: dy * step }, geometry.pins))
+      data!.onRoute(
+        id,
+        movedGrip(grip, pins, { x: dx * step, y: dy * step }, geometry.pins, data!.obstacles),
+      )
     } else return
     e.preventDefault()
     e.stopPropagation()
@@ -129,6 +145,7 @@ export function RoutedWire({
   return (
     <g
       ref={group}
+      data-manual-crossing={pins.some((p: RoutePin) => p.through?.length) ? true : undefined}
       onDoubleClick={(e) => {
         if ((e.target as Element).closest('.sim-wire-grip') || pins.length >= maxRoutePins) return
         e.stopPropagation()
@@ -143,7 +160,7 @@ export function RoutedWire({
         const index = nearest?.leg ?? 0
         data!.onRoute(id, [
           ...pins.slice(0, index),
-          { x: snap(p.x), y: snap(p.y) },
+          manualPin({ x: snap(p.x), y: snap(p.y) }, data!.obstacles),
           ...pins.slice(index),
         ])
       }}

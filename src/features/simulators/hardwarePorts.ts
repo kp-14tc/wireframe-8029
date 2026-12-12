@@ -1,7 +1,7 @@
-import type { Architecture, DeviceKind } from '../../types/contracts'
+import type { Architecture, DeviceKind, QuarterTurn } from '../../types/contracts'
 import { branchProfiles, legacyPdpBranches } from '../../hardware/profiles'
 
-type Side = 'left' | 'right' | 'top' | 'bottom'
+import { turnedPoint, turnedSide, type Side } from '../../hardware/orientation'
 export interface HardwarePort {
   x: number
   y: number
@@ -66,6 +66,8 @@ function distributionPorts(hub: boolean): Ports {
 }
 const controllers: Record<Architecture, Ports> = {
   systemcore: {
+    ethernet: port(142.5, 35, 'right', 10),
+    rsl: port(66, 15, 'top', 6),
     pos: port(46, 14, 'top', 5.5),
     neg: port(53, 14, 'top', 5.5),
     ...Object.fromEntries(
@@ -80,6 +82,8 @@ const controllers: Record<Architecture, Ports> = {
 }
 function rioPorts(): Ports {
   return {
+    ethernet: port(106.5, 13, 'top', 8),
+    rsl: port(76.5, 12, 'top', 6),
     pos: port(65, 10, 'top', 6),
     neg: port(65, 18, 'top', 6),
     'can1-high': port(52, 14, 'left', 6),
@@ -124,15 +128,55 @@ const components: Record<Exclude<DeviceKind, 'controller'>, Ports> = {
   neo: neoPorts,
   neo550: neoPorts,
   camera: { pos: port(135, 28, 'right'), neg: port(135, 41, 'right') },
-  radio: { pos: port(116, 56, 'bottom', 6), neg: port(124, 56, 'bottom', 6) },
-  vision: { pos: port(140, 25, 'right', 7), neg: port(140, 36, 'right', 7) },
-  cancoder: sensorPorts,
+  rsl: { rsl: port(90, 69, 'bottom', 9) },
+  radio: {
+    aux1: port(58, 52, 'bottom', 9),
+    aux2: port(88, 55, 'bottom', 9),
+    pos: port(116, 56, 'bottom', 6),
+    neg: port(124, 56, 'bottom', 6),
+  },
+  vision: {
+    ethernet: port(46, 37, 'left', 9),
+    pos: port(140, 25, 'right', 7),
+    neg: port(140, 36, 'right', 7),
+  },
+  cancoder: {
+    pos: port(56, 73, 'bottom'),
+    neg: port(67, 73, 'bottom'),
+    'can1-high': port(82, 73, 'bottom'),
+    'can1-low': port(94, 73, 'bottom'),
+    'can-thru-high': port(110, 73, 'bottom'),
+    'can-thru-low': port(122, 73, 'bottom'),
+  },
   pigeon2: sensorPorts,
 }
 export function hardwarePorts(kind: DeviceKind, architecture: Architecture) {
   return kind === 'controller' ? controllers[architecture] : components[kind]
 }
-const opposite: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
-export function orientPort(p: HardwarePort, height: number, rotated?: boolean): HardwarePort {
-  return rotated ? { ...p, x: faceWidth - p.x, y: height - p.y, side: opposite[p.side] } : p
+export function orientPort(p: HardwarePort, height: number, angle: QuarterTurn): HardwarePort {
+  return { ...p, ...turnedPoint(p.x, p.y, faceWidth, height, angle), side: turnedSide(p.side, angle) }
+}
+
+// A mounted portrait is cropped to the hardware so its face and pick area
+// have the same physical scale as the module.
+export function faceWindow(kind: DeviceKind, angle: QuarterTurn, mounted = false) {
+  const h = faceHeight(kind)
+  let x = 0,
+    w = faceWidth
+  if (mounted && kind === 'talon') {
+    x = 39
+    w = 102
+  }
+  if (mounted && kind === 'cancoder') {
+    x = 51
+    w = 79
+  }
+  const a = turnedPoint(x, 0, faceWidth, h, angle),
+    b = turnedPoint(x + w, h, faceWidth, h, angle)
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  }
 }

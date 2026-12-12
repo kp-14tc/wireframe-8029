@@ -41,7 +41,7 @@ export function competitionProject(faulted = true): ElectricalProject {
     lengthM: 0.45,
     extraOhms: 0,
   })
-  const trunks: Record<number, { id: string; port: number }[]> = {
+  const trunks: Record<number, { id: string; port: number; through?: boolean }[]> = {
     1: [{ id: 'controller', port: 1 }],
     2: [{ id: 'controller', port: 2 }],
   }
@@ -66,7 +66,7 @@ export function competitionProject(faulted = true): ElectricalProject {
       wire(id + '-power', 'pdh:out' + chan, id + ':pos', 22),
       wire(id + '-return', id + ':neg', 'pdh:return' + chan, 22),
     )
-    trunks[2].push({ id, port: 1 })
+    trunks[2].push({ id, port: 1, through: true })
   }
   for (const [id, chan] of [
     ['radio', 22],
@@ -90,7 +90,7 @@ export function competitionProject(faulted = true): ElectricalProject {
         p.wires.push(
           wire(
             's' + bus + '-' + to.id + '-' + signal,
-            from.id + ':can' + from.port + '-' + signal,
+            from.id + (from.through ? ':can-thru' : ':can' + from.port) + '-' + signal,
             to.id + ':can' + to.port + '-' + signal,
           ),
         )

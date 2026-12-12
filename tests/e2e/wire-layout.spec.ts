@@ -74,7 +74,7 @@ test('reference wires clear unrelated hardware and all component names in realis
 }) => {
   await page.goto('/simulators/wiring')
   await page.getByRole('button', { name: 'Realistic', exact: true }).click()
-  await expect(page.locator('.react-flow__edge-path')).toHaveCount(17)
+  await expect(page.locator('.react-flow__edge-path')).toHaveCount(67)
   await expect
     .poll(async () =>
       page.evaluate(() => {
@@ -105,4 +105,75 @@ test('reference wires clear unrelated hardware and all component names in realis
       }),
     )
     .toEqual([])
+})
+
+test('drags a straight wire through a camera and grabs it again inside the hitbox', async ({ page }) => {
+  const devices = [
+    makeDevice('breaker', 'left', 0, 112),
+    makeDevice('breaker', 'right', 640, 112),
+    makeDevice('camera', 'cam', 320, 240),
+  ]
+  const seed = appendWire({ ...makeReferenceBench(), devices, wires: [] }, 'left:out', 'right:in')
+  await page.addInitScript((p) => {
+    const key = 'wireframe8029.v1.workbench-draft'
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(p))
+  }, seed)
+  await page.goto('/simulators/wiring')
+  const edge = page.locator('.react-flow__edge')
+  const readRoute = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('wireframe8029.v1.workbench-draft')!).wires[0].route,
+    )
+  await edge.focus()
+  await edge.press('Enter')
+  const bar = edge.locator('.sim-wire-grip.horizontal').first()
+  await page.locator('.sim-flow').scrollIntoViewIfNeeded()
+  const knob = await bar.boundingBox(),
+    cam = await page.locator('.react-flow__node[data-id="cam"]').boundingBox()
+  if (!knob || !cam) throw Error('Missing wire or camera')
+  const x = knob.x + knob.width / 2,
+    y = knob.y + knob.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, cam.y + cam.height / 2, { steps: 15 })
+  await page.mouse.up()
+  await expect
+    .poll(
+      async () =>
+        (await readRoute())?.filter((p: { through?: string[] }) => p.through?.includes('cam')).length,
+    )
+    .toBe(2)
+  const grab = () =>
+    edge.locator('.sim-wire-grip.horizontal').evaluateAll((grips) => {
+      const box = document.querySelector('.react-flow__node[data-id="cam"]')!.getBoundingClientRect()
+      for (const g of grips) {
+        const r = g.getBoundingClientRect(),
+          x = r.x + r.width / 2,
+          y = r.y + r.height / 2
+        if (
+          x > box.x &&
+          x < box.right &&
+          y > box.y &&
+          y < box.bottom &&
+          g.contains(document.elementFromPoint(x, y))
+        )
+          return { x, y }
+      }
+      return null
+    })
+  await expect.poll(grab).not.toBeNull()
+  const before = await readRoute(),
+    pos = (await grab())!
+  await page.mouse.move(pos.x, pos.y)
+  await page.mouse.down()
+  await page.mouse.move(pos.x, pos.y + 8, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(readRoute).not.toEqual(before)
+  const fixed = await readRoute()
+  await page.reload()
+  await edge.focus()
+  await edge.press('Enter')
+  expect(await readRoute()).toEqual(fixed)
+  await page.getByRole('button', { name: 'Reset to automatic routing' }).click()
+  await expect.poll(readRoute).toBeUndefined()
 })

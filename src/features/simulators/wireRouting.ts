@@ -1,3 +1,4 @@
+import type { RoutePin } from '../../types/contracts'
 // All coordinates are in board space. A route changes only the drawing of a conductor.
 export interface Point {
   x: number
@@ -70,6 +71,13 @@ function freePin(p: Point, boxes: BoardBox[]) {
   return (['left', 'right', 'top', 'bottom'] as const)
     .map((side) => outside(p, side, boxes))
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
+}
+
+// Record only the obstacles the user actually enters during this edit. Later
+// component moves can still trigger automatic detours around other bodies.
+export function manualPin(p: Point, boxes: BoardBox[], other?: Point): RoutePin {
+  const through = boxes.filter((b) => inside(p, b) || (other && crosses(p, other, b))).map((b) => b.id)
+  return through.length ? { x: p.x, y: p.y, through } : { x: p.x, y: p.y }
 }
 
 // Attach at the socket first. When its exit faces the nameplate, turn in the
@@ -206,16 +214,28 @@ export function routeWire(
   a: Contact,
   b: Contact,
   bodies: BoardBox[],
-  pins: Point[] = [],
+  pins: RoutePin[] = [],
   boxes = routingObstacles(bodies, 0),
 ) {
   const start = escapeContact(a, boxes, bodies),
     end = escapeContact(b, boxes, bodies)
-  const anchors = [start.at(-1)!, ...pins.map((p) => freePin(p, boxes)), end.at(-1)!]
+  const anchors = [
+    start.at(-1)!,
+    ...pins.map((p) => freePin(p, p.through ? boxes.filter((b) => !p.through!.includes(b.id)) : boxes)),
+    end.at(-1)!,
+  ]
   const segments: { a: Point; b: Point; leg: number }[] = []
   const points = [...start]
   for (let leg = 0; leg < anchors.length - 1; leg++) {
-    const path = routeLeg(anchors[leg], anchors[leg + 1], boxes)
+    const before = pins[leg - 1],
+      after = pins[leg]
+    const allowed = (pin: RoutePin | undefined, other: RoutePin | undefined, b: BoardBox) =>
+      pin?.through?.includes(b.id) && (inside(pin, b) || other?.through?.includes(b.id))
+    const obstacles =
+      before?.through || after?.through
+        ? boxes.filter((b) => !allowed(before, after, b) && !allowed(after, before, b))
+        : boxes
+    const path = routeLeg(anchors[leg], anchors[leg + 1], obstacles)
     for (let i = 1; i < path.length; i++) {
       points.push(path[i])
       segments.push({ a: path[i - 1], b: path[i], leg })

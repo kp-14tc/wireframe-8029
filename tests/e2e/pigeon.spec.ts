@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('adds and discovers a Pigeon on the terminal workbench', async ({ page }) => {
   await page.goto('/simulators/can')
+  await page.getByText('Project actions', { exact: true }).click()
+  await page.getByRole('button', { name: 'Load reference robot', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Search hardware' }).fill('Pigeon')
   await page.getByRole('button', { name: 'Pigeon 2.0', exact: true }).click()
   const start = page.getByLabel('Start terminal', { exact: true })

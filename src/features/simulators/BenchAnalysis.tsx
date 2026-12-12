@@ -278,8 +278,8 @@ export function PowerAnalysis({
             </ResponsiveContainer>
           </div>
           <p className="sim-muted">
-            100% represents the selected motor controllers’ requests. The sweep varies both loads
-            together and re-solves the full circuit.
+            100% represents the motor controllers’ requested loads. The sweep varies them together and
+            re-solves the full circuit.
           </p>
         </div>
       </section>
@@ -465,20 +465,25 @@ export function CanAnalysis({
   )
 }
 
-export function LogAnalysis({ project }: { project: Project }) {
+export function LogAnalysis({
+  project,
+  update,
+  wiringHref,
+}: {
+  project: Project
+  update: Update
+  wiringHref: string
+}) {
   const [run, setRun] = useState<'project' | 'contact'>('project')
   const [channel, setChannel] = useState('battery')
   const [compare, setCompare] = useState(false)
   const [time, setTime] = useState(8)
   const [zoom, setZoom] = useState(false)
+  const battery = project.devices.find((device) => device.kind === 'battery')
+  const referenceWire =
+    battery &&
+    project.wires.find((wire) => wire.a === battery.id + ':pos' || wire.b === battery.id + ':pos')
   const log = useMemo(() => {
-    const referenceWire =
-      project.wires.find((wire) => wire.id === 'battery-feed') ??
-      project.wires.find((wire) =>
-        [wire.a, wire.b].some((address) =>
-          project.devices.some((device) => device.kind === 'battery' && address === `${device.id}:pos`),
-        ),
-      )
     return Array.from({ length: 21 }, (_, t) => {
       const scale = t < 3 ? 0 : t < 6 ? 0.4 : t < 13 ? 1.5 : t < 17 ? 0.7 : 0
       const loaded = scaleMechanisms(project, scale)
@@ -493,7 +498,7 @@ export function LogAnalysis({ project }: { project: Project }) {
           : loaded
       return { t, actual: simulate(altered), baseline: compare ? simulate(loaded) : null }
     })
-  }, [compare, project, run])
+  }, [compare, project, run, referenceWire])
   const channels = [
     {
       id: 'battery',
@@ -543,7 +548,7 @@ export function LogAnalysis({ project }: { project: Project }) {
       value: selected.read(sample.actual),
       baseline: sample.baseline ? selected.read(sample.baseline) : null,
     }))
-  const fault = run === 'contact'
+  const fault = run === 'contact' && !!referenceWire
   const events = [3, 6, ...(fault ? [8] : []), 13, 17]
   const cursor = zoom ? Math.min(14, Math.max(5, time)) : time
   return (
@@ -551,11 +556,31 @@ export function LogAnalysis({ project }: { project: Project }) {
       <ToolHeading title="Modeled telemetry" Icon={Activity} />
       <div className="sim-panel-content">
         <div className="sim-chart-controls">
+          {!referenceWire && (
+            <p className="sim-muted">
+              Connect a battery feed in the wiring workbench to run the contact-resistance experiment.
+            </p>
+          )}
+          {!project.energized && (
+            <p>
+              The shared circuit is de-energized.{' '}
+              {referenceWire && (
+                <button className="btn" onClick={() => update((p) => ({ ...p, energized: true }))}>
+                  Energize circuit
+                </button>
+              )}
+            </p>
+          )}
           <label className="sim-field">
             <span>Run profile</span>
-            <select value={run} onChange={(event) => setRun(event.target.value as typeof run)}>
+            <select
+              value={fault ? 'contact' : 'project'}
+              onChange={(event) => setRun(event.target.value as typeof run)}
+            >
               <option value="project">Current schematic</option>
-              <option value="contact">Added main-feed resistance at 8 s</option>
+              <option value="contact" disabled={!referenceWire}>
+                Added main-feed resistance at 8 s
+              </option>
             </select>
           </label>
           <label className="sim-field">
@@ -672,8 +697,8 @@ export function LogAnalysis({ project }: { project: Project }) {
           ))}
         </div>
         <p className="sim-muted">
-          Supplemental simulated telemetry generated from the current circuit at each second. Open the
-          wiring bench to change the source project.
+          Telemetry samples your circuit once per simulated second.{' '}
+          <Link to={wiringHref}>Edit the source circuit</Link>.
         </p>
       </div>
     </section>

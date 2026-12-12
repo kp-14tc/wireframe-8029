@@ -1,5 +1,5 @@
 import type { Finding, Signal, Terminal, Wire } from '../types/contracts'
-import { terminals, type ElectricalProject } from './model'
+import { isHarness, terminals, type ElectricalProject } from './model'
 
 export interface Resistor {
   a: string
@@ -38,10 +38,16 @@ export function isCAN(signal: Signal): boolean {
 
 export function graphProject(project: ElectricalProject, findings: Finding[]) {
   const nodes = new Map<string, Terminal>()
+  const commonPins = new Map<string, string>()
   for (const device of project.devices) {
     for (const terminal of terminals(device, project.architecture))
       nodes.set(`${device.id}:${terminal.id}`, terminal)
+    // The CANcoder's two pigtails share the same H and L pads electrically.
+    if (device.kind === 'cancoder')
+      for (const signal of ['high', 'low'])
+        commonPins.set(device.id + ':can-thru-' + signal, device.id + ':can1-' + signal)
   }
+  const electricalNode = (pin: string) => commonPins.get(pin) ?? pin
   const conductors: Conductor[] = []
   for (const wire of project.wires) {
     const a = nodes.get(wire.a)
@@ -65,16 +71,17 @@ export function graphProject(project: ElectricalProject, findings: Finding[]) {
         message: `${wire.a} connects incompatible signals at ${wire.b}.`,
       })
     }
+    if (isHarness(a.signal) || isHarness(b.signal)) continue
     conductors.push({
-      a: wire.a,
-      b: wire.b,
+      a: electricalNode(wire.a),
+      b: electricalNode(wire.b),
       wire,
       aSignal: a.signal,
       bSignal: b.signal,
       ohms: conductorOhms(wire),
     })
   }
-  return { nodes, conductors }
+  return { nodes, conductors, electricalNode }
 }
 
 export function adjacency(edges: readonly Resistor[]): Map<string, string[]> {
