@@ -7,7 +7,6 @@
   --net-good: #14794a;
   --net-bad: #a32126;
 }
-.net-back,
 .net-sources a {
   color: var(--accentText);
   display: inline-flex;
@@ -15,12 +14,11 @@
   gap: 0.4rem;
   font-size: 0.84rem;
 }
-.net-back:hover,
 .net-sources a:hover {
   text-decoration: underline;
 }
 .net-hero {
-  margin: 1rem 0 1.2rem;
+  margin-bottom: 1.2rem;
 }
 .net-hero p,
 .net-brief p {

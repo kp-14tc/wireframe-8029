@@ -1,4 +1,5 @@
 import { rotateModule, rotationEdit } from './deviceGeometry'
+import { corners } from '../../hardware/mk5iLayout'
 import { deviceAngle } from '../../hardware/orientation'
 import { HardwarePortrait } from './HardwarePortrait'
 import { useMemo, useState } from 'react'
@@ -155,7 +156,7 @@ export function HardwareLibrary({
         <Search size={15} aria-hidden />
         <input
           type="search"
-          placeholder="Search hardware…"
+          placeholder="Search…"
           aria-label="Search hardware"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -223,6 +224,7 @@ function DeviceInspector({
   project,
   device,
   simulation,
+  onRemove,
   update,
   chooseTerminal,
 }: {
@@ -230,6 +232,7 @@ function DeviceInspector({
   project: Project
   device: BenchDevice
   simulation: ElectricalSimulation
+  onRemove: () => void
   update: (update: ProjectUpdate) => void
   chooseTerminal: (terminal: string) => void
 }) {
@@ -561,15 +564,9 @@ function DeviceInspector({
       </details>
       <button
         className="btn sim-danger"
-        onClick={() =>
-          update((current) => ({
-            ...current,
-            devices: current.devices.filter((item) => item.id !== device.id),
-            wires: current.wires.filter(
-              (item) => !item.a.startsWith(`${device.id}:`) && !item.b.startsWith(`${device.id}:`),
-            ),
-          }))
-        }
+        onClick={onRemove}
+        title="Backspace or Delete"
+        aria-keyshortcuts="Backspace Delete"
       >
         <Trash2 size={15} aria-hidden /> Remove component
       </button>
@@ -581,11 +578,13 @@ function WireInspector({
   project,
   wire,
   simulation,
+  onRemove,
   update,
 }: {
   project: Project
   wire: BenchWire
   simulation: ElectricalSimulation
+  onRemove: () => void
   update: (update: ProjectUpdate) => void
 }) {
   const [message, setMessage] = useState('')
@@ -711,12 +710,9 @@ function WireInspector({
       )}
       <button
         className="btn sim-danger"
-        onClick={() =>
-          update((current) => ({
-            ...current,
-            wires: current.wires.filter((item) => item.id !== wire.id),
-          }))
-        }
+        onClick={onRemove}
+        title="Backspace or Delete"
+        aria-keyshortcuts="Backspace Delete"
       >
         <Trash2 size={15} aria-hidden /> Disconnect wire
       </button>
@@ -730,12 +726,16 @@ export function Inspector({
   simulation,
   selection,
   update,
+  onRemove,
+  onSelect,
   onConnect,
 }: {
   realistic: boolean
   project: Project
   simulation: ElectricalSimulation
   selection: BenchSelection
+  onRemove: () => void
+  onSelect: (selection: BenchSelection) => void
   update: (update: ProjectUpdate) => void
   onConnect: (a: string, b: string) => void
 }) {
@@ -746,6 +746,9 @@ export function Inspector({
     selection?.type === 'device' ? project.devices.find((item) => item.id === selection.id) : undefined
   const wire =
     selection?.type === 'wire' ? project.wires.find((item) => item.id === selection.id) : undefined
+  const members =
+    selection?.type === 'module' ? project.devices.filter((d) => d.mk5i?.id === selection.id) : []
+  const corner = members[0]?.mk5i?.corner
   const addresses = new Set(terminalOptions(project).map((pin) => pin.address))
   const canCreate = addresses.has(a) && addresses.has(b) && canConnect(project, a, b)
   function connect(event: FormEvent) {
@@ -766,9 +769,42 @@ export function Inspector({
   }
   return (
     <aside className="sim-side sim-inspector">
-      {device ? (
+      {members.length && selection ? (
+        <>
+          <div className="sim-side-header">
+            <span className="eyebrow">Swerve module</span>
+            <strong>{corner ? corners[corner].name + ' · ' : ''}SDS MK5i</strong>
+          </div>
+          {members.map((part) => (
+            <button
+              key={part.id}
+              className="sim-list-item"
+              onClick={() => onSelect({ type: 'device', id: part.id })}
+            >
+              {part.name}
+            </button>
+          ))}
+          <button
+            className="btn"
+            onClick={() =>
+              update((current) => ({ ...current, devices: rotateModule(current.devices, selection.id) }))
+            }
+          >
+            <RotateCw size={15} aria-hidden /> Rotate module 90°
+          </button>
+          <button
+            className="btn sim-danger"
+            onClick={onRemove}
+            title="Backspace or Delete"
+            aria-keyshortcuts="Backspace Delete"
+          >
+            <Trash2 size={15} aria-hidden /> Remove module
+          </button>
+        </>
+      ) : device ? (
         <DeviceInspector
           realistic={realistic}
+          onRemove={onRemove}
           key={device.id}
           project={project}
           device={device}
@@ -778,6 +814,7 @@ export function Inspector({
         />
       ) : wire ? (
         <WireInspector
+          onRemove={onRemove}
           key={wire.id}
           project={project}
           wire={wire}

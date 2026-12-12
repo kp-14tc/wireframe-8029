@@ -1,3 +1,4 @@
+import { encoderMount } from '../../hardware/mk5iLayout'
 import { turnTransform } from '../../hardware/orientation'
 import { memo, type ReactNode } from 'react'
 import type { Architecture, DeviceKind, QuarterTurn } from '../../types/contracts'
@@ -692,6 +693,10 @@ export const HardwarePortrait = memo(function HardwarePortrait({
     kind === 'controller' ? architectureProfiles[architecture].label : hardwareProfiles[kind].label
   const h = faceHeight(kind)
   const size = faceWindow(kind, angle, mounted)
+  const mount =
+    mounted && kind === 'cancoder'
+      ? ` rotate(${encoderMount.degrees} ${encoderMount.x} ${encoderMount.y})`
+      : ''
   return (
     <svg
       viewBox={`${size.x} ${size.y} ${size.width} ${size.height}`}
@@ -700,7 +705,7 @@ export const HardwarePortrait = memo(function HardwarePortrait({
       strokeLinejoin="miter"
       strokeLinecap="butt"
     >
-      <g transform={turnTransform(faceWidth, h, angle)}>
+      <g transform={turnTransform(faceWidth, h, angle) + mount}>
         {drawings[kind]}
         {Object.entries(hardwarePorts(kind, architecture)).map(([id, p]) => {
           const tinned = kind === 'spark' && (id === 'pos' || id === 'neg' || id.startsWith('phase-'))

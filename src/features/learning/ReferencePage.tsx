@@ -1,5 +1,5 @@
 import { ReferenceBookmark } from '../../app/StudyNotes'
-import { ArrowRight, LibraryBig, Search, SquareArrowOutUpRight } from 'lucide-react'
+import { ArrowRight, Search, SquareArrowOutUpRight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { practicalVideos } from '../../content/practicalVideos'
 import { findDocs, findTutorials, findVideos, queryWords } from '../../content/resourceSearch'
@@ -88,9 +88,6 @@ export function ReferencePage() {
   )
   return (
     <section className="page learning-page">
-      <div className="eyebrow">
-        <LibraryBig size={14} /> Electrical references
-      </div>
       <h1>Reference Library</h1>
       <p className="subtitle">
         Search tutorials, manufacturer documentation and hands-on demonstrations.

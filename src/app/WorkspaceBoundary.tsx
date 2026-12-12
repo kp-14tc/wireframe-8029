@@ -58,7 +58,7 @@ export default class WorkspaceBoundary extends Component<
               Try again
             </button>{' '}
             <Link className="btn" to="/simulators">
-              Simulator directory
+              Browse simulators
             </Link>
           </div>
         </section>

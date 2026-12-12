@@ -1,5 +1,11 @@
-import { mk5iCenter, mk5iEnvelopeMm, corners, moduleFacing, wheelAxis } from '../../hardware/mk5iLayout'
-import { deviceAngle, turnedSize, turnedPoint, nextTurn } from '../../hardware/orientation'
+import {
+  mk5iCenter,
+  mk5iEnvelopeMm,
+  corners,
+  moduleFacing,
+  mountingCenter,
+} from '../../hardware/mk5iLayout'
+import { deviceAngle, turnedSize, nextTurn } from '../../hardware/orientation'
 import { z } from 'zod'
 import { hardwareProfiles } from '../../hardware/profiles'
 import type { DeviceKind, Device, Project, QuarterTurn, SwerveCorner } from '../../types/contracts'
@@ -54,11 +60,11 @@ export function moduleOutline(p: Project, board: Board, id: string) {
       const b = bounds(d, board.placements[d.id])
       return { ...d, x: b.x + b.w / 2, y: b.y + b.h / 2 }
     })
-  const encoder = members.find((d) => d.mk5i?.role === 'encoder')
-  if (!encoder) return null
+  const anchor = members.find((d) => d.mk5i?.role === 'encoder') ?? members[0]
+  if (!anchor) return null
   const angle = moduleFacing(members)
-  const axis = turnedPoint(wheelAxis.x, wheelAxis.y, mk5iEnvelopeMm, mk5iEnvelopeMm, angle)
-  return { x: encoder.x - axis.x, y: encoder.y - axis.y, angle }
+  const center = mountingCenter(anchor.mk5i!.role, angle)
+  return { x: anchor.x - center.x, y: anchor.y - center.y, angle }
 }
 export function turnBoardModule(p: Project, board: Board, id: string): Board {
   const box = moduleOutline(p, board, id)
@@ -127,7 +133,13 @@ function chassisBoard(p: Project): Board {
     if (d.mk5i) {
       const { x, y, corner } = origins.get(d.mk5i.id)!
       const center = mk5iCenter(d.mk5i.role, corner)
-      placements[d.id] = { x: x + center.x - size.w / 2, y: y + center.y - size.h / 2, angle }
+      const facing = moduleFacing(p.devices.filter((member) => member.mk5i?.id === d.mk5i!.id))
+      const mountedAngle = ((angle + corners[corner].angle - facing + 360) % 360) as QuarterTurn
+      placements[d.id] = {
+        x: x + center.x - size.w / 2,
+        y: y + center.y - size.h / 2,
+        angle: mountedAngle,
+      }
     } else if (electronics[d.id]) {
       const [x, y] = electronics[d.id]
       placements[d.id] = { x, y, angle }

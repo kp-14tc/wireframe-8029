@@ -1,5 +1,5 @@
 import { Mk5iPlate } from '../../hardware/Mk5iPlate'
-import { mk5iEnvelopeMm, corners } from '../../hardware/mk5iLayout'
+import { mk5iEnvelopeMm, corners, encoderMount } from '../../hardware/mk5iLayout'
 import { nextTurn } from '../../hardware/orientation'
 import { useRef, useState } from 'react'
 import { competitionProject } from './capstoneModel'
@@ -39,9 +39,15 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
   const [showRoutes, setShowRoutes] = useState(true)
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null)
+  const modules = Array.from(
+    new Map(project.devices.flatMap((d) => (d.mk5i ? [[d.mk5i.id, d] as const] : []))).values(),
+  )
+  const moduleAnchor = modules.find((d) => selected === 'module:' + d.mk5i!.id)
   const result = analyzeBoard(project, board),
-    dev = project.devices.find((d) => d.id === selected),
-    point = board.placements[selected]
+    dev = moduleAnchor ?? project.devices.find((d) => d.id === selected),
+    point = moduleAnchor
+      ? moduleOutline(project, board, moduleAnchor.mk5i!.id)
+      : board.placements[selected]
   const update = (next: Board) => {
     setConfirmed(false)
     setBoard(next)
@@ -137,10 +143,9 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
         onPointerCancel={() => (drag.current = null)}
       >
         <rect width={board.width} height={board.height} fill="#161c19" stroke="#7f9388" />
-        {project.devices.map((d) => {
+        {modules.map((d) => {
           const c = moduleCorner(d)
-          if (d.mk5i?.role !== 'encoder') return null
-          const { x, y, angle } = moduleOutline(project, board, d.mk5i.id)!
+          const { x, y, angle } = moduleOutline(project, board, d.mk5i!.id)!
           return (
             <g
               key={d.id}
@@ -148,7 +153,7 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
               onPointerDown={(e) => {
                 const m = coord(e),
                   pos = board.placements[d.id]
-                setSelected(d.id)
+                setSelected('module:' + d.mk5i!.id)
                 drag.current = { id: d.id, dx: m.x - pos.x, dy: m.y - pos.y }
                 svg.current?.setPointerCapture(e.pointerId)
               }}
@@ -159,7 +164,8 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
                 width={mk5iEnvelopeMm}
                 height={mk5iEnvelopeMm}
                 fill="#293432"
-                stroke="#72857c"
+                stroke={moduleAnchor?.id === d.id ? '#f5777e' : '#72857c'}
+                strokeWidth={moduleAnchor?.id === d.id ? 3 : 1}
                 strokeDasharray="4 3"
               />
               <g transform={`translate(${x} ${y})`}>
@@ -208,7 +214,18 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
                     stroke={selected === d.id ? '#f5777e' : '#a8bbac'}
                     strokeWidth="2"
                   />
-                  {d.mk5i.role !== 'encoder' && (
+                  {d.mk5i.role === 'encoder' ? (
+                    <g
+                      transform={`translate(${b.w / 2} ${b.h / 2}) rotate(${p.angle + encoderMount.degrees})`}
+                    >
+                      <path d="M-10 6h20v5h-20Z" fill="#182327" stroke="#718689" />
+                      {['#e75c61', '#8c969a', '#e5bc58', '#6bc597', '#e5bc58', '#6bc597'].map(
+                        (color, i) => (
+                          <path key={i} d={`M${-8 + i * 3.2} 11v5`} stroke={color} strokeWidth="1.6" />
+                        ),
+                      )}
+                    </g>
+                  ) : (
                     <g transform={`rotate(${p.angle} ${b.w / 2} ${b.h / 2})`}>
                       <path d="M14 40h32l-4 10H18Z" fill="#182327" stroke="#718689" />
                       <circle cx="21" cy="44" r="2" fill="#adb7b6" />
@@ -254,6 +271,11 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
           <label>
             Component
             <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+              {modules.map((d) => (
+                <option key={'module:' + d.mk5i!.id} value={'module:' + d.mk5i!.id}>
+                  {d.mk5i?.corner ? corners[d.mk5i.corner].name : d.name} · SDS MK5i module
+                </option>
+              ))}
               {project.devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -269,33 +291,41 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
                 value={point[axis]}
                 onChange={(e) => {
                   const v = e.target.valueAsNumber
-                  if (Number.isFinite(v))
-                    move(selected, axis === 'x' ? v : point.x, axis === 'y' ? v : point.y)
+                  if (Number.isFinite(v)) {
+                    const pos = board.placements[dev.id]
+                    move(
+                      dev.id,
+                      pos.x + (axis === 'x' ? v - point.x : 0),
+                      pos.y + (axis === 'y' ? v - point.y : 0),
+                    )
+                  }
                 }}
               />
             </label>
           ))}
-          <button
-            className="btn"
-            onClick={() => {
-              const angle = nextTurn(point.angle),
-                before = bounds(dev, point),
-                after = bounds(dev, { ...point, angle })
-              update({
-                ...board,
-                placements: {
-                  ...board.placements,
-                  [selected]: {
-                    x: point.x + (before.w - after.w) / 2,
-                    y: point.y + (before.h - after.h) / 2,
-                    angle,
+          {!moduleAnchor && (
+            <button
+              className="btn"
+              onClick={() => {
+                const angle = nextTurn(point.angle),
+                  before = bounds(dev, point),
+                  after = bounds(dev, { ...point, angle })
+                update({
+                  ...board,
+                  placements: {
+                    ...board.placements,
+                    [selected]: {
+                      x: point.x + (before.w - after.w) / 2,
+                      y: point.y + (before.h - after.h) / 2,
+                      angle,
+                    },
                   },
-                },
-              })
-            }}
-          >
-            Rotate 90° · {point.angle}°
-          </button>
+                })
+              }}
+            >
+              Rotate 90° · {point.angle}°
+            </button>
+          )}
           {dev.mk5i && (
             <button
               className="btn"
@@ -305,7 +335,11 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
             </button>
           )}
           <small>
-            {hardwareProfiles[dev.kind].dimensionsMm ? 'Manufacturer footprint' : 'Planning envelope'}
+            {moduleAnchor
+              ? 'Module envelope'
+              : hardwareProfiles[dev.kind].dimensionsMm
+                ? 'Manufacturer footprint'
+                : 'Planning envelope'}
           </small>
         </div>
       )}

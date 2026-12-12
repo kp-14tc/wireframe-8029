@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   ChevronDown,
   Clock3,
@@ -53,13 +52,6 @@ export function LearnPage() {
   const unit = units.find((item) => item.id === lesson.unit)!
   return (
     <section className="page learning-page">
-      <div className="eyebrow">
-        <BookOpen size={14} /> FRC electrical systems
-      </div>
-      <h1>Learn</h1>
-      <p className="subtitle">
-        Follow the course from robot architecture through an electrical design review.
-      </p>
       <div className="learning-layout">
         <nav className="panel learning-nav" aria-label="Course units">
           <Link className="find-tutorials" to="/reference?type=tutorials">
@@ -140,7 +132,7 @@ function LessonViewer({
             {completed ? 'Completed' : wasPlaced(attempts, lesson) ? 'Placement cleared' : 'Lesson'}
           </span>
         </div>
-        <h2>{lesson.title}</h2>
+        <h1>{lesson.title}</h1>
         <p>{lesson.goal}</p>
       </header>
       <div className="lesson-body">

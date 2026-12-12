@@ -1,17 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import {
-  ArrowLeft,
-  Cable,
-  Camera,
-  ClipboardCheck,
-  Cpu,
-  Laptop,
-  Network,
-  Radio,
-  RotateCcw,
-  Zap,
-} from 'lucide-react'
+import { Cable, Camera, ClipboardCheck, Cpu, Laptop, Network, Radio, RotateCcw, Zap } from 'lucide-react'
 import { recordAttempt, useAttempts } from '../../app/storage'
 import {
   cableAt,
@@ -510,11 +498,7 @@ export default function NetworkLab() {
 
   return (
     <section className="page net-page">
-      <Link className="net-back" to="/simulators">
-        <ArrowLeft size={15} aria-hidden /> Simulator directory
-      </Link>
       <header className="net-hero">
-        <div className="eyebrow">Diagnostics workspace</div>
         <h1>Ethernet and vision diagnostics</h1>
         <p>
           Trace DC availability, wired links, IPv4 reachability, and vision data from the robot network.

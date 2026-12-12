@@ -22,6 +22,7 @@ import {
   fixed,
   makeReferenceBench,
   signalStyle,
+  splitAddress,
   switchArchitecture,
   validateProject,
 } from './benchModel'
@@ -76,6 +77,7 @@ export function Workbench({
   )
   const [canvasRevision, setCanvasRevision] = useState(0)
   const filePicker = useRef<HTMLInputElement>(null)
+  const bench = useRef<HTMLElement>(null)
   const updateCanvas = () => setCanvasRevision((revision) => revision + 1)
   function load(next: Project, message: string) {
     update(() => next)
@@ -108,7 +110,7 @@ export function Workbench({
         return
       }
       update((current) => ({ ...current, devices: [...current.devices, ...members] }))
-      setSelection({ type: 'device', id: members[0].id })
+      setSelection({ type: 'module', id })
       setNotice('')
       updateCanvas()
       return
@@ -131,8 +133,57 @@ export function Workbench({
     setNotice('')
   }
 
+  function removeSelection() {
+    if (!selection) return
+    const { id, type } = selection
+    update((current) => {
+      if (type === 'wire') {
+        const wires = current.wires.filter((wire) => wire.id !== id)
+        return wires.length === current.wires.length ? current : { ...current, wires }
+      }
+      const removed = new Set(
+        current.devices
+          .filter((d) => (type === 'module' ? d.mk5i?.id === id : d.id === id))
+          .map((d) => d.id),
+      )
+      if (!removed.size) return current
+      return {
+        ...current,
+        devices: current.devices.filter((d) => !removed.has(d.id)),
+        wires: current.wires.filter(
+          (w) => !removed.has(splitAddress(w.a).deviceId) && !removed.has(splitAddress(w.b).deviceId),
+        ),
+      }
+    })
+    setSelection(null)
+  }
+
   return (
-    <section className="panel sim-workbench" aria-label="Wiring workbench">
+    <section
+      ref={bench}
+      className="panel sim-workbench"
+      aria-label="Wiring workbench"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (
+          !selection ||
+          (event.key !== 'Backspace' && event.key !== 'Delete') ||
+          event.defaultPrevented ||
+          event.repeat ||
+          event.nativeEvent.isComposing ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey ||
+          (event.target as Element).closest(
+            'input, textarea, select, [contenteditable], [role="textbox"]',
+          )
+        )
+          return
+        event.preventDefault()
+        removeSelection()
+      }}
+    >
       <div className="sim-toolbar">
         <div className="sim-toolbar-main">
           <label className={`sim-field sim-project-name ${isCase ? 'sim-case-title' : ''}`}>
@@ -442,6 +493,11 @@ export function Workbench({
           simulation={simulation}
           selection={selection}
           update={update}
+          onRemove={removeSelection}
+          onSelect={(next) => {
+            setSelection(next)
+            bench.current?.focus({ preventScroll: true })
+          }}
           onConnect={connect}
         />
       </div>

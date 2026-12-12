@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowRight, ChartNoAxesColumnIncreasing, Download, Upload } from 'lucide-react'
+import { ArrowRight, Download, Upload } from 'lucide-react'
 import { Link } from 'react-router'
 import { readStored, useAttempts, writeStored } from '../../app/storage'
 import { lessons, units } from '../../content'
@@ -47,9 +47,6 @@ export function ProgressPage() {
 
   return (
     <section className="page learning-page">
-      <div className="eyebrow">
-        <ChartNoAxesColumnIncreasing size={14} /> Training record
-      </div>
       <h1>My progress</h1>
       <p className="subtitle">Review lesson completion, independent practice and lab evidence.</p>
       <div className="learning-progress-grid">

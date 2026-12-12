@@ -306,3 +306,117 @@ test('reconnects the default radio through a spare AUX jack and inspects the lig
     await expect(page.locator('.react-flow__edge')).toHaveCount(67)
   }
 })
+
+test('Backspace deletes the selected wire, device or module and Undo restores its wiring', async ({
+  page,
+}) => {
+  await page.goto('/simulators/wiring')
+  const draft = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('wireframe8029.v1.workbench-draft')!))
+  const frame = page.locator('[data-module-id="mk5i-fl"]')
+  const tab = frame.getByRole('button')
+  await expect(tab).toBeVisible()
+  const initial = await draft()
+  const undo = page.getByRole('button', { name: 'Undo change' })
+  const edge = page.locator('.react-flow__edge[data-id="radio-ethernet"]')
+  await edge.focus()
+  await edge.press('Enter')
+  await page.keyboard.press('Backspace')
+  await expect(edge).toHaveCount(0)
+  await undo.click()
+  await expect.poll(draft).toEqual(initial)
+
+  const encoder = page.locator('.react-flow__node[data-id="mk5i-fl-encoder"] .sim-node-heading')
+  await encoder.click()
+  const search = page.getByRole('searchbox', { name: 'Search hardware' })
+  await search.fill('can')
+  await search.press('Backspace')
+  await expect(search).toHaveValue('ca')
+  await expect(encoder).toBeVisible()
+  await encoder.click()
+  await page.keyboard.press('Backspace')
+  await expect(encoder).toHaveCount(0)
+  await expect(frame).toBeVisible()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(initial.wires.length - 6)
+  await undo.click()
+  await expect.poll(draft).toEqual(initial)
+  await tab.click()
+  await expect(tab).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Remove module' })).toBeVisible()
+  await page.keyboard.press('Backspace')
+  await expect(frame).toHaveCount(0)
+  const after = await draft()
+  expect(after.devices).toEqual(
+    initial.devices.filter((d: { mk5i?: { id: string } }) => d.mk5i?.id !== 'mk5i-fl'),
+  )
+  expect(after.wires).toEqual(
+    initial.wires.filter(
+      (w: { a: string; b: string }) => ![w.a, w.b].some((p) => p.startsWith('mk5i-fl-')),
+    ),
+  )
+  await undo.click()
+  await expect.poll(draft).toEqual(initial)
+})
+
+test('mounted CANcoder wire exits follow the plate diagonal and handles land on all six contacts', async ({
+  page,
+}) => {
+  await page.goto('/simulators/wiring')
+  await page.getByRole('button', { name: 'Realistic', exact: true }).click()
+  const tab = page.locator('[data-module-id="mk5i-fl"] button')
+  await tab.focus()
+  await tab.press('Enter')
+  for (let i = 0; i < 4; i++) {
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const part = document.querySelector('[data-device-id="mk5i-fl-encoder"]')!
+          const center = (e: Element) => {
+            const r = e.getBoundingClientRect()
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+          }
+          const a = center(part.querySelector('[data-socket="pos"]')!),
+            b = center(part.querySelector('[data-socket="can-thru-low"]')!)
+          const plate = document
+            .querySelector<SVGGElement>('[data-module-id="mk5i-fl"] svg > g')!
+            .getScreenCTM()!
+          const start = new DOMPoint(178, 82).matrixTransform(plate),
+            end = new DOMPoint(82, 178).matrixTransform(plate)
+          const dx = b.x - a.x,
+            dy = b.y - a.y
+          const angleError =
+            Math.abs(dx * (end.y - start.y) - dy * (end.x - start.x)) /
+            (Math.hypot(dx, dy) * Math.hypot(end.x - start.x, end.y - start.y))
+          return Math.max(
+            angleError,
+            ...[...part.querySelectorAll('[data-socket]')].map((socket) => {
+              const pin = center(
+                document.querySelector(
+                  '[data-nodeid="mk5i-fl-encoder"][data-handleid="' +
+                    socket.getAttribute('data-socket') +
+                    '"]',
+                )!,
+              )
+              const art = center(socket)
+              return Math.hypot(pin.x - art.x, pin.y - art.y)
+            }),
+          )
+        }),
+      )
+      .toBeLessThan(0.05)
+    await page.getByRole('button', { name: 'Rotate module 90°' }).click()
+  }
+})
+
+test('selects the whole plate in panel layout and moves it by its origin', async ({ page }) => {
+  await page.goto('/simulators/layout')
+  const select = page.getByRole('combobox', { name: 'Component', exact: true })
+  await select.selectOption('module:mk5i-fl')
+  const x = page.getByLabel('X (mm)', { exact: true })
+  await x.fill('32')
+  await expect(x).toHaveValue('32')
+  await page.getByRole('button', { name: 'Rotate module 90°' }).click()
+  await expect(x).toHaveValue('32')
+  await select.selectOption('mk5i-fl-encoder')
+  await expect(page.getByRole('button', { name: /^Rotate 90°/ })).toBeVisible()
+})

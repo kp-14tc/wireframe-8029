@@ -10,6 +10,8 @@ export const corners: Record<SwerveCorner, { name: string; angle: QuarterTurn }>
   rl: { name: 'Rear left', angle: 270 },
 }
 type Role = 'drive' | 'steer' | 'encoder'
+// Rotate the CANcoder about its shaft in hardware portrait coordinates.
+export const encoderMount = { x: 89, y: 40, degrees: -45 }
 export const wheelAxis = { x: 66, y: 66 }
 export const mk5iScale = 2.2
 export function mountingCenter(role: Role, angle: QuarterTurn) {

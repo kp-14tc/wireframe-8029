@@ -1,5 +1,4 @@
-import { Link, useSearchParams } from 'react-router'
-import { ArrowLeft } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { benches } from '../../app/tools'
 import Hardware from './Hardware'
 import Migration from './Migration'
@@ -12,9 +11,6 @@ export default function Applied({ tool }: { tool: string }) {
   const info = benches.find((b) => b.id === tool)!
   return (
     <section className="page applied">
-      <Link className="eyebrow" to="/simulators">
-        <ArrowLeft size={14} /> Simulators
-      </Link>
       <h1>{info.title}</h1>
       <p className="subtitle">{info.description}</p>
       {tool === 'hardware' ? (

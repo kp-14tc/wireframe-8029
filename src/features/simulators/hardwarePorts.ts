@@ -1,3 +1,4 @@
+import { encoderMount } from '../../hardware/mk5iLayout'
 import type { Architecture, DeviceKind, QuarterTurn } from '../../types/contracts'
 import { branchProfiles, legacyPdpBranches } from '../../hardware/profiles'
 
@@ -153,8 +154,22 @@ const components: Record<Exclude<DeviceKind, 'controller'>, Ports> = {
 export function hardwarePorts(kind: DeviceKind, architecture: Architecture) {
   return kind === 'controller' ? controllers[architecture] : components[kind]
 }
-export function orientPort(p: HardwarePort, height: number, angle: QuarterTurn): HardwarePort {
-  return { ...p, ...turnedPoint(p.x, p.y, faceWidth, height, angle), side: turnedSide(p.side, angle) }
+// The mounted encoder's lead edge follows the MK5i plate diagonal.
+export function orientPort(
+  p: HardwarePort,
+  height: number,
+  angle: QuarterTurn,
+  mountedEncoder = false,
+): HardwarePort {
+  let { x, y } = p
+  if (mountedEncoder) {
+    const dx = x - encoderMount.x,
+      dy = y - encoderMount.y
+    const radians = (encoderMount.degrees * Math.PI) / 180
+    x = encoderMount.x + dx * Math.cos(radians) - dy * Math.sin(radians)
+    y = encoderMount.y + dx * Math.sin(radians) + dy * Math.cos(radians)
+  }
+  return { ...p, ...turnedPoint(x, y, faceWidth, height, angle), side: turnedSide(p.side, angle) }
 }
 
 // A mounted portrait is cropped to the hardware so its face and pick area
@@ -162,17 +177,19 @@ export function orientPort(p: HardwarePort, height: number, angle: QuarterTurn):
 export function faceWindow(kind: DeviceKind, angle: QuarterTurn, mounted = false) {
   const h = faceHeight(kind)
   let x = 0,
-    w = faceWidth
+    w = faceWidth,
+    bottom = h
   if (mounted && kind === 'talon') {
     x = 39
     w = 102
   }
   if (mounted && kind === 'cancoder') {
-    x = 51
-    w = 79
+    x = 52
+    w = 92
+    bottom = 98
   }
   const a = turnedPoint(x, 0, faceWidth, h, angle),
-    b = turnedPoint(x + w, h, faceWidth, h, angle)
+    b = turnedPoint(x + w, bottom, faceWidth, h, angle)
   return {
     x: Math.min(a.x, b.x),
     y: Math.min(a.y, b.y),

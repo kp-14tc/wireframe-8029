@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Compass,
   FlaskConical,
+  Flag,
   LayoutDashboard,
   LibraryBig,
   Menu,
@@ -75,9 +76,6 @@ const navigation = [
 function Settings({ theme, change }: { theme: string; change: (theme: string) => void }) {
   return (
     <section className="page">
-      <div className="eyebrow">
-        <Settings2 size={14} /> Personal workspace
-      </div>
       <h1>Settings</h1>
       <p className="subtitle">Choose how the training workspace appears on this device.</p>
       <div className="settings-panel panel">
@@ -181,6 +179,9 @@ export default function App() {
     .flatMap((n) => n.links)
     .find((n) => (n.path === '/' ? pathname === '/' : pathname.startsWith(n.path)))
   const toolTitle = bench?.title
+  const welcome = welcomeEntry === locationKey
+  const home = pathname === '/'
+  const nextTheme = theme === 'dark' ? 'light' : 'dark'
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
@@ -285,33 +286,47 @@ export default function App() {
               </>
             )}
           </button>
-          <div className="breadcrumbs">
-            <span>Workspace</span>
-            <ChevronRight />
-            {toolTitle ? (
-              <>
-                <Link to="/simulators">Simulators</Link>
-                <ChevronRight />
-                {toolTitle}
-              </>
-            ) : (
-              (current?.title ?? 'Page')
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn walkthrough-launch"
-            aria-haspopup="dialog"
-            onClick={() => startTour('page')}
-          >
-            <Compass size={15} aria-hidden /> Walkthrough
-          </button>
+          {home ? (
+            <h1 className="breadcrumbs">Workspace overview</h1>
+          ) : (
+            <div className="breadcrumbs">
+              <Link to="/" aria-label="Workspace overview">
+                Workspace
+              </Link>
+              <ChevronRight />
+              {toolTitle ? (
+                <Link to="/simulators">Simulator directory</Link>
+              ) : (
+                <span>{current?.title ?? 'Page'}</span>
+              )}
+            </div>
+          )}
           <div className="season">
-            <i /> 2027 season
+            <Flag size={14} aria-hidden /> 2027 season
           </div>
+          {home && welcome ? (
+            <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
+          ) : (
+            <button
+              type="button"
+              className="walkthrough-launch"
+              aria-haspopup="dialog"
+              onClick={() => startTour('page')}
+            >
+              <Compass size={16} aria-hidden /> Walkthrough
+            </button>
+          )}
+          <button
+            className="theme-toggle"
+            aria-label={`Switch to ${nextTheme} theme`}
+            title={`Switch to ${nextTheme} theme`}
+            onClick={() => change(nextTheme)}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
         </header>
         <main id="main" tabIndex={-1}>
-          {welcomeEntry === locationKey && (
+          {!home && welcome && (
             <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
           )}
           {tour?.entry === locationKey && (

@@ -7,16 +7,9 @@ import './walkthrough.css'
 export function FirstVisitGuide({ onStart, onDismiss }: { onStart: () => void; onDismiss: () => void }) {
   return (
     <section className="tour-welcome" aria-label="Welcome to Wireframe 8029">
-      <Compass size={22} aria-hidden />
-      <div>
-        <strong>Welcome to Wireframe 8029</strong>
-        <p>
-          Find lessons in Learn, build a robot in Simulators, and look up wiring guides and videos in
-          Reference library.
-        </p>
-      </div>
-      <button type="button" className="btn" onClick={onStart}>
-        Take the tour <ArrowRight size={15} aria-hidden />
+      <strong>Welcome to Wireframe 8029</strong>
+      <button type="button" className="tour-start" aria-haspopup="dialog" onClick={onStart}>
+        <Compass size={16} aria-hidden /> Take the tour
       </button>
       <button type="button" className="tour-dismiss" onClick={onDismiss} aria-label="Dismiss welcome">
         <X size={17} />

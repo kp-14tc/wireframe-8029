@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, BookOpenCheck, FlaskConical } from 'lucide-react'
+import { ArrowRight, FlaskConical } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { readStored, recordAttempt, useAttempts } from '../../app/storage'
 import { lessons, units, type CourseLesson } from '../../content'
@@ -89,11 +89,8 @@ export function PracticePage() {
             : 'focused-review'
   return (
     <section className="page learning-page">
-      <div className="eyebrow">
-        <BookOpenCheck size={14} /> Assessment workspace
-      </div>
       <h1>Practice</h1>
-      <p className="subtitle">Apply electrical reasoning and save evidence against each skill.</p>
+      <p className="subtitle">Choose a practice set. Your results appear in My progress.</p>
       <div className="learning-modes" aria-label="Practice options">
         {modes.map((option) => (
           <button

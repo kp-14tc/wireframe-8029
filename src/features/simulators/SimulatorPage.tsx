@@ -20,23 +20,18 @@ const workspaces = {
   capstone: {
     draft: 'capstone-project',
     saved: 'capstone-saved',
-    heading: 'Competition assessment',
     back: 'Return to competition assessment',
     href: '/simulators/capstone',
   },
   migration: {
     draft: 'migration-project',
     saved: 'migration-saved',
-    heading: 'Controller migration',
     back: 'Return to controller migration',
     href: '/simulators/migration',
   },
   general: {
     draft: 'workbench-draft',
     saved: 'workbench-saved',
-    heading: 'Engineering workspace',
-    back: 'Simulator directory',
-    href: '/simulators',
   },
 }
 type Workspace = keyof typeof workspaces
@@ -108,19 +103,20 @@ export default function SimulatorPage() {
     requestedWorkspace === 'capstone' || requestedWorkspace === 'migration'
       ? requestedWorkspace
       : 'general'
-  const workspaceLinks = workspaces[workspace]
+  const parent = workspace === 'general' ? null : workspaces[workspace]
   const bench = benches.find((item) => item.id === tool)
   const coreTool = coreTools.find((item) => item === tool)
 
   return (
     <section className="page sim-page">
-      <Link className="sim-back" to={workspaceLinks.href}>
-        <ArrowLeft size={15} aria-hidden />
-        {workspaceLinks.back}
-      </Link>
+      {parent && (
+        <Link className="sim-back" to={parent.href}>
+          <ArrowLeft size={15} aria-hidden />
+          {parent.back}
+        </Link>
+      )}
       <header className="sim-page-header">
         <div>
-          <div className="eyebrow">{workspaceLinks.heading}</div>
           <h1>{bench?.title ?? 'Simulator workspace'}</h1>
           <p>{bench?.description ?? 'Choose an electrical or diagnostics bench.'}</p>
         </div>

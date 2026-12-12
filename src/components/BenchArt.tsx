@@ -1,4 +1,3 @@
-import { useId } from 'react'
 export type ArtKind =
   | 'wiring'
   | 'power'
@@ -30,18 +29,8 @@ function Chip({
 }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={2} fill="#141a1a" stroke="currentColor" />
-      <rect
-        x={x + 3}
-        y={y + 3}
-        width={w - 6}
-        height={h - 6}
-        rx={1}
-        fill="none"
-        stroke="currentColor"
-        opacity=".3"
-      />
-      <text x={x + w / 2} y={y + h / 2 + 3} textAnchor="middle">
+      <rect x={x} y={y} width={w} height={h} rx={2} fill="var(--panel)" stroke="var(--muted)" />
+      <text x={x + w / 2} y={y + h / 2 + 3.2} textAnchor="middle" fill="var(--text)">
         {label}
       </text>
     </g>
@@ -166,75 +155,81 @@ function DetailArt({ kind }: { kind: ArtKind }) {
   }
 }
 export function BenchArt({ kind }: { kind: ArtKind }) {
-  const dots = useId()
   return (
     <svg viewBox="0 0 270 112" className={'bench-art art-' + kind} aria-hidden="true">
-      <defs>
-        <pattern id={dots} width="10" height="10" patternUnits="userSpaceOnUse">
-          <circle cx=".9" cy=".9" r=".7" fill="currentColor" opacity=".25" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${dots})`} />
-      <g fontSize="8" fontFamily="monospace" fill="currentColor" strokeLinejoin="round">
+      <g fontSize="9" fontFamily="monospace" fill="currentColor" strokeLinejoin="round">
         {!['wiring', 'power', 'can', 'logs'].includes(kind) ? (
-          <DetailArt kind={kind} />
+          <g color="var(--signal)">
+            <DetailArt kind={kind} />
+          </g>
         ) : kind === 'wiring' ? (
           <>
-            <g fill="none" stroke="currentColor" strokeWidth="1.4">
-              <path d="M43 49H51V36H57 M98 36H117 M43 60H100V54H117 M158 40H174L188 25H211 M158 47H178L191 32H211 M158 56H174L190 73H208 M158 63H170L186 80H208" />
+            <g fill="none" strokeWidth="1.7">
+              <path
+                stroke="var(--signal)"
+                d="M40 52H48V35H57 M100 35H113V44H123 M164 40H180L192 28H210 M164 64H183L194 75H210"
+              />
+              <path
+                stroke="var(--muted)"
+                d="M40 64H108V59H123 M164 48H183L196 35H210 M164 72H179L190 82H210"
+                strokeDasharray="4 2"
+              />
             </g>
-            <Chip x={7} y={42} w={36} h={27} label="BAT" />
-            <Chip x={57} y={26} w={41} h={20} label="MAIN CB" />
-            <Chip x={117} y={28} w={41} h={45} label="PDH" />
-            <Chip x={211} y={16} w={40} h={22} label="CPU" />
-            <Chip x={208} y={65} w={55} h={22} label="MOTOR CTRL" />
-            <g fill="currentColor">
-              {[36, 44, 53, 62].map((y) => (
-                <g key={y}>
-                  <rect x="114" y={y} width="5" height="3" />
-                  <rect x="155" y={y} width="5" height="3" />
-                </g>
-              ))}
-            </g>
+            <Chip x={4} y={43} w={36} h={30} label="BAT" />
+            <Chip x={57} y={23} w={43} h={24} label="MAIN CB" />
+            <Chip x={123} y={26} w={41} h={60} label="PDH" />
+            <Chip x={210} y={18} w={54} h={26} label="CPU" />
+            <Chip x={210} y={66} w={59} h={26} label="MOTOR CTRL" />
+            {[40, 48, 64, 72].map((y, i) => (
+              <g key={y} fill={i % 2 ? 'var(--muted)' : 'var(--signal)'}>
+                <rect x="161" y={y - 2} width="6" height="4" />
+                <rect x="208" y={[26, 33, 73, 80][i]} width="5" height="4" />
+              </g>
+            ))}
+            <circle cx="123" cy="44" r="2.5" fill="var(--signal)" />
+            <circle cx="123" cy="59" r="2.5" fill="var(--muted)" />
           </>
         ) : ['power', 'logs'].includes(kind) ? (
           <>
-            <g stroke="currentColor" opacity=".23" fill="none">
-              <path d="M22 18v69h229M22 34h229m-229 18h229m-229 18h229" strokeDasharray="3 4" />
+            <g stroke="var(--muted)" opacity=".38" fill="none">
+              <path d="M23 19v72h232M23 33h232M23 52h232M23 71h232" strokeDasharray="3 4" />
+              <path d="M23 16v75h232M96 16v75" />
             </g>
             <path
-              d="M23 34h41l3 3h16l3-4h12l4 1 5 32 4-5 4 2 4-5 6 2 6-1 5 2 6-11 6 2 4-5 6 1 5-9 6 1 6-2 6 1 7-4h64"
+              d="M23 33h35l3 4h15l3-4h11l6 40 5-10 5 3 6-8 5 4 5-3 5 2 7-12 6 3 6-6 6 3 7-9 7 3 8-5 6 1 7-6h68"
               fill="none"
-              stroke="currentColor"
+              stroke="var(--signal)"
               strokeWidth="2"
             />
-            <text x="23" y="18">
+            <text x="8" y="21">
               V
             </text>
-            <text x="244" y="99">
+            <text x="251" y="103">
               t
             </text>
-            <circle cx="107" cy="66" r="3" fill="currentColor" />
+            <circle cx="96" cy="73" r="4" fill="var(--signal)" stroke="var(--rail)" />
           </>
         ) : (
           <>
-            <g stroke="currentColor" fill="none">
-              <path d="M32 50h205M32 57h205" strokeWidth="1.4" />
-              {[53, 109, 162, 216].map((x, i) => (
+            <g stroke="var(--signal)" fill="none">
+              <path d="M27 51h216" strokeWidth="1.7" />
+              <path d="M27 61h216" strokeWidth="1.7" strokeDasharray="5 2" />
+              {[47, 103, 159, 215].map((x, i) => (
                 <g key={x}>
-                  <path d={i % 2 === 0 ? `M${x} 50V30m5 27V30` : `M${x} 50v24m5-17v17`} />
-                  <circle cx={x} cy="50" r="2" fill="currentColor" />
+                  <path d={i % 2 === 0 ? `M${x} 51V35m8 26V35` : `M${x} 51v26m8-16v16`} />
+                  <circle cx={x} cy="51" r="2" fill="var(--signal)" />
+                  <circle cx={x + 8} cy="61" r="2" fill="var(--signal)" />
                 </g>
               ))}
             </g>
-            <Chip x={35} y={12} w={41} h={19} label="CTRL" />
-            <Chip x={91} y={74} w={41} h={19} label="ID 01" />
-            <Chip x={143} y={12} w={41} h={19} label="ID 02" />
-            <Chip x={197} y={74} w={41} h={19} label="ID 03" />
-            <text x="14" y="54">
+            <Chip x={28} y={13} w={46} h={22} label="CTRL" />
+            <Chip x={84} y={77} w={46} h={22} label="ID 01" />
+            <Chip x={140} y={13} w={46} h={22} label="ID 02" />
+            <Chip x={196} y={77} w={46} h={22} label="ID 03" />
+            <text x="13" y="54">
               H
             </text>
-            <text x="242" y="60">
+            <text x="250" y="64">
               L
             </text>
           </>

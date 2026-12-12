@@ -59,7 +59,7 @@ import {
   type BenchDevice,
 } from './benchModel'
 
-export type BenchSelection = { type: 'device' | 'wire'; id: string } | null
+export type BenchSelection = { type: 'device' | 'wire' | 'module'; id: string } | null
 export type ComponentView = 'schematic' | 'realistic'
 export type ViewFilter = 'all' | 'power' | 'can' | 'motor' | 'cables'
 
@@ -144,7 +144,7 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
       >
         <div className="sim-hardware-face" style={{ height: physical.height }}>
           {pins.map((pin) => {
-            const p = orientPort(ports[pin.id], height, angle)
+            const p = orientPort(ports[pin.id], height, angle, device.mk5i?.role === 'encoder')
             const signal = signalStyle[pin.signal]
             const label = device.name + ' · ' + pin.label + ' · ' + signal.label
             return (
@@ -538,6 +538,7 @@ export default function WorkbenchCanvas({
                   key={id}
                   className="sim-module-frame nopan nodrag"
                   data-module-id={id}
+                  data-selected={selection?.type === 'module' && selection.id === id}
                   style={{ transform: `translate(${left}px,${top}px)`, width: size, height: size }}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return
@@ -549,7 +550,8 @@ export default function WorkbenchCanvas({
                       original: { x: d.x, y: d.y },
                       zoom: flow.current?.getZoom() ?? 1,
                     }
-                    onSelect({ type: 'device', id: d.id })
+                    e.currentTarget.querySelector('button')?.focus({ preventScroll: true })
+                    onSelect({ type: 'module', id })
                   }}
                   onPointerMove={(e) => {
                     if (plateDrag.current?.id === d.id)
@@ -574,8 +576,10 @@ export default function WorkbenchCanvas({
                   )}
                   <button
                     type="button"
-                    title="Drag to move the module, or use the arrow keys"
+                    title="Select the whole module. Drag or use the arrow keys to move it."
                     aria-label={'Move ' + title}
+                    aria-pressed={selection?.type === 'module' && selection.id === id}
+                    onClick={() => onSelect({ type: 'module', id })}
                     onKeyDown={(e) => {
                       const step = e.shiftKey ? 20 : 5
                       const delta: Record<string, number[]> = {
@@ -587,6 +591,7 @@ export default function WorkbenchCanvas({
                       if (delta[e.key]) {
                         e.preventDefault()
                         e.stopPropagation()
+                        onSelect({ type: 'module', id })
                         onMove(d.id, { x: d.x + delta[e.key][0], y: d.y + delta[e.key][1] })
                       }
                     }}
@@ -644,11 +649,14 @@ export default function WorkbenchCanvas({
           <ControlButton
             title="Zoom to selected component"
             aria-label="Zoom to selected component"
-            disabled={selection?.type !== 'device'}
+            disabled={!selection || selection.type === 'wire'}
             onClick={() => {
-              if (selection?.type !== 'device') return
+              if (!selection || selection.type === 'wire') return
               followBounds.current = false
-              void flow.current?.fitView({ nodes: [{ id: selection.id }], padding: '42px', maxZoom: 3 })
+              const targets =
+                selection.type === 'module' ? modules.get(selection.id)?.members : [{ id: selection.id }]
+              if (targets?.length)
+                void flow.current?.fitView({ nodes: targets, padding: '42px', maxZoom: 3 })
             }}
           >
             <ScanSearch size={16} />

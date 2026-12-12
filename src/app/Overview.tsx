@@ -3,10 +3,9 @@ import {
   ArrowUpRight,
   BookOpen,
   Clock3,
-  FlaskConical,
-  Layers3,
+  CircleCheck,
   ChevronRight,
-  ScanLine,
+  Scan,
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { lessons, units } from '../content'
@@ -15,14 +14,12 @@ import ControllerDrawing from '../components/ControllerDrawing'
 import { BenchArt } from '../components/BenchArt'
 import { benches } from './tools'
 import { useState } from 'react'
+import './overview.css'
 
 export function SimulatorDirectory() {
   const [group, setGroup] = useState('All')
   return (
-    <section className="page">
-      <div className="eyebrow">
-        <FlaskConical size={14} /> Engineering workspace
-      </div>
+    <section className="page directory">
       <h1>Simulators</h1>
       <p className="subtitle">Build, measure and diagnose virtual robot systems.</p>
       <div className="filter-row">
@@ -36,13 +33,19 @@ export function SimulatorDirectory() {
         {benches
           .filter((b) => group === 'All' || b.group === group)
           .map((b) => (
-            <BenchCard key={b.id} bench={b} />
+            <BenchCard key={b.id} bench={b} heading="h2" />
           ))}
       </div>
     </section>
   )
 }
-function BenchCard({ bench }: { bench: (typeof benches)[number] }) {
+function BenchCard({
+  bench,
+  heading: Heading = 'h3',
+}: {
+  bench: (typeof benches)[number]
+  heading?: 'h2' | 'h3'
+}) {
   return (
     <Link className="bench-card" to={'/simulators/' + bench.id}>
       <div className="bench-preview">
@@ -50,7 +53,7 @@ function BenchCard({ bench }: { bench: (typeof benches)[number] }) {
       </div>
       <div className="bench-copy">
         <div>
-          <h3>{bench.title}</h3>
+          <Heading>{bench.title}</Heading>
           <ArrowUpRight size={17} />
         </div>
         <p>{bench.description}</p>
@@ -66,78 +69,57 @@ export default function Overview() {
   const next = unfinished ?? core[core.length - 1]
   const unit = units.find((u) => u.id === next.unit)!
   const within = lessons.filter((l) => l.unit === unit.id)
-  const count = within.filter((l) => passed.has(l.id)).length
+  const complete = within.filter((l) => passed.has(l.id)).length
+  const course = units.filter((u) => u.id > 0)
+  const first = Math.min(course.indexOf(unit), Math.max(0, course.length - 3))
   return (
     <section className="page overview">
-      <header className="page-heading">
-        <div>
-          <div className="eyebrow">
-            <i /> Training workspace
-          </div>
-          <h1>Workspace overview</h1>
-          <p className="subtitle">
-            Study a Systemcore robot, build its circuits and test your diagnosis.
-          </p>
-        </div>
-      </header>
       <div className="feature">
-        <div className="feature-main">
-          <div className="feature-copy">
-            <div className="course-tag">
-              <span className="tag-line" /> {unfinished ? 'CURRENT UNIT' : 'CORE COURSE COMPLETE'}{' '}
-              <span>/</span> {String(unit.id).padStart(2, '0')}
-            </div>
-            <h2>{unit.title}</h2>
-            <p>
-              {unit.id === 1
-                ? 'Trace power and communication from the robot battery to the Systemcore and motor controllers.'
-                : unit.summary}
-            </p>
+        <div className="feature-copy">
+          <div className="course-tag">
+            {unfinished ? (
+              <>
+                Unit {String(unit.id).padStart(2, '0')} <span>of {course.length}</span>
+              </>
+            ) : (
+              'FRC electrical systems'
+            )}
+          </div>
+          <h2>{unfinished ? unit.title : 'Course complete'}</h2>
+          <p>
+            {unfinished
+              ? unit.summary
+              : `You’ve passed all ${core.length} core lessons. Review your results or revisit a unit.`}
+          </p>
+          <div className="course-actions">
             <Link to={unfinished ? '/learn/' + next.id : '/progress'} className="btn primary">
               {!unfinished ? 'Review my progress' : passed.size ? 'Continue learning' : 'Start learning'}
-              <ArrowRight size={16} />
+              <ArrowRight size={17} />
             </Link>
-          </div>
-          <Link className="drawing-wrap" to="/simulators/hardware">
-            <ControllerDrawing />
-            <span className="drawing-footer">
-              <span>
-                <b /> Inspect Systemcore hardware
-              </span>
-              <ScanLine size={14} />
-            </span>
-          </Link>
-        </div>
-        <div className="feature-footer">
-          <span>
-            <BookOpen />
-            {within.length} lessons
-          </span>
-          <span>
-            <Clock3 />
-            {within.reduce((sum, l) => sum + l.minutes, 0)} min
-          </span>
-          <div className="unit-progress">
-            <span>Unit progress</span>
-            <div
-              role="progressbar"
-              aria-label="Unit progress"
-              aria-valuenow={count}
-              aria-valuemax={within.length}
-              aria-valuemin={0}
-            >
-              <i style={{ width: (count / within.length) * 100 + '%' }} />
-            </div>
-            <span>
-              {count}/{within.length}
-            </span>
+            {unfinished && (
+              <div className="unit-meta">
+                <span>
+                  <BookOpen size={15} />
+                  {complete ? `${complete}/${within.length} lessons` : `${within.length} lessons`}
+                </span>
+                <span>
+                  <Clock3 size={15} /> {within.reduce((sum, l) => sum + l.minutes, 0)} min
+                </span>
+              </div>
+            )}
           </div>
         </div>
+        <Link className="drawing-wrap" to="/simulators/hardware">
+          <ControllerDrawing />
+          <span className="drawing-footer">
+            <Scan size={16} /> Inspect Systemcore hardware
+          </span>
+        </Link>
       </div>
       <div className="section-title">
         <h2>Simulation workbenches</h2>
-        <Link to="/simulators">
-          View all simulators <ArrowRight />
+        <Link to="/simulators" aria-label="View all simulators">
+          View all <span>simulators</span> <ArrowRight />
         </Link>
       </div>
       <div className="bench-grid">
@@ -152,26 +134,39 @@ export default function Overview() {
         </Link>
       </div>
       <div className="path-list">
-        {units
-          .filter((u) => u.id > 0)
-          .slice(0, 3)
-          .map((u) => {
-            const ls = lessons.filter((l) => l.unit === u.id)
-            return (
-              <Link key={u.id} to={'/learn/' + ls[0].id}>
-                <span className="unit-index">{String(u.id).padStart(2, '0')}</span>
-                <div>
-                  <b>{u.title}</b>
-                  <small>{ls.length} lessons</small>
-                </div>
-                <span className="path-tag">
-                  <Layers3 size={13} />
-                  {ls.every((l) => passed.has(l.id)) ? 'Completed' : 'Course unit'}
-                </span>
-                <ChevronRight size={16} />
-              </Link>
-            )
-          })}
+        {course.slice(first, first + 3).map((u) => {
+          const ls = lessons.filter((l) => l.unit === u.id)
+          const resume = ls.find((l) => !passed.has(l.id))
+          const count = ls.filter((l) => passed.has(l.id)).length
+          return (
+            <Link key={u.id} to={'/learn/' + (resume ?? ls[0]).id}>
+              <span className="unit-index">Unit {String(u.id).padStart(2, '0')}</span>
+              <b>{u.title}</b>
+              <div
+                className="unit-progress"
+                role="progressbar"
+                aria-label={u === unit ? 'Unit progress' : u.title + ' progress'}
+                aria-valuenow={count}
+                aria-valuemax={ls.length}
+                aria-valuemin={0}
+              >
+                {ls.map((l) => (
+                  <i key={l.id} className={passed.has(l.id) ? 'passed' : ''} />
+                ))}
+              </div>
+              <span className="path-count">
+                {resume ? (
+                  `${count}/${ls.length} lessons`
+                ) : (
+                  <>
+                    <CircleCheck size={15} /> Completed
+                  </>
+                )}
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+          )
+        })}
       </div>
     </section>
   )

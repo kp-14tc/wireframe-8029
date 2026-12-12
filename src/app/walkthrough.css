@@ -1,30 +1,39 @@
-.walkthrough-launch {
-  margin-left: auto;
+.walkthrough-launch,
+.tour-start {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 5px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
   flex-shrink: 0;
 }
-.topbar .season {
-  margin-left: 0;
-}
-.tour-welcome {
-  margin: 18px var(--gutter) 0;
-  padding: 14px 16px;
-  border: var(--rule);
-  border-left: 3px solid var(--accent);
-  background: var(--panel);
-  color: var(--text);
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  gap: 12px;
-  align-items: center;
-}
-.tour-welcome > svg,
-.tour-dialog header svg {
+.walkthrough-launch:hover,
+.tour-start:hover {
   color: var(--accentText);
 }
-.tour-welcome p {
-  margin: 3px 0 0;
+.tour-welcome {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.topbar .tour-welcome strong {
+  display: none;
+}
+main > .tour-welcome {
+  background: var(--panel);
+  border-bottom: var(--rule);
+  padding: 3px var(--gutter);
   font-size: 13px;
-  color: var(--muted);
+}
+.tour-welcome strong {
+  margin-right: auto;
+  font-weight: 500;
+}
+.tour-start svg,
+.tour-dialog header svg {
+  color: var(--accentText);
 }
 .tour-dismiss {
   display: grid;
@@ -110,30 +119,16 @@
   margin-right: auto;
 }
 @media (max-width: 620px) {
-  .topbar .season {
+  main > .tour-welcome strong {
     display: none;
   }
-  .breadcrumbs {
-    min-width: 0;
+  main > .tour-welcome {
+    justify-content: space-between;
   }
-  .walkthrough-launch {
-    padding: 6px 8px;
-  }
-  .tour-welcome {
-    grid-template-columns: 1fr auto;
-    gap: 8px;
-    padding: 12px;
-  }
-  .tour-welcome > svg {
-    display: none;
-  }
-  .tour-welcome .btn {
-    grid-row: 2;
-    justify-self: start;
-  }
-  .tour-welcome .tour-dismiss {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
+  .walkthrough-launch,
+  .tour-start {
+    padding-inline: 2px;
+    font-size: 12px;
+    gap: 5px;
   }
 }

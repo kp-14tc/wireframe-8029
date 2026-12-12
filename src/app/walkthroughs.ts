@@ -62,7 +62,7 @@ export const simulatorSteps: Record<ArtKind, TourStep[]> = {
     {
       target: '.sim-canvas-top',
       title: 'Explore the robot',
-      text: 'Switch between Schematic and Realistic. The Power, CAN and Cables filters highlight different connections. Drag a part to move it or select a wire to adjust its route.',
+      text: 'Switch between Schematic and Realistic. Use the filters to trace a connection. Select an MK5i plate to move the whole module, a component to inspect it, or a wire to adjust its route.',
     },
     {
       target: '.sim-inspector',
@@ -72,7 +72,7 @@ export const simulatorSteps: Record<ArtKind, TourStep[]> = {
     {
       target: '.sim-toolbar',
       title: 'Test or save a change',
-      text: 'Use the power control to energize or de-energize your virtual robot. Undo a change here, or open Project actions to save, export or load a circuit.',
+      text: 'Use the power control to energize or de-energize the robot. Backspace deletes the selected item and Undo restores it with its wiring. Open Project actions to export or load a circuit.',
     },
   ],
   power: [
