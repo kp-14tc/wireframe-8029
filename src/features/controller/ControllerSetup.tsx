@@ -519,7 +519,7 @@ export default function ControllerSetup() {
           instructions for the specific unit and back up configuration before a full image.
         </p>
         <p className="setup-muted">
-          Wireframe 8029 uses a teaching interface. Its connection tests, logs, version checks, and
+          wireFrame8029 uses a teaching interface. Its connection tests, logs, version checks, and
           virtual image update run locally in the browser.
         </p>
         <div className="setup-sources">

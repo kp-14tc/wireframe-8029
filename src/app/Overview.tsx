@@ -57,7 +57,7 @@ function FullRobotCard() {
         </span>
       </div>
       <div className="full-robot-preview" aria-hidden="true">
-        <Suspense fallback={<div className="robot-plan" />}>
+        <Suspense fallback={<div className="robot-plan skeleton-block" />}>
           <FullRobotPreview />
         </Suspense>
       </div>
@@ -273,10 +273,6 @@ export default function Overview() {
           </div>
         </section>
       </div>
-      <footer className="team-credit">
-        <img src="/assets/team-mark.png" alt="" />
-        Steel Bronco Robotics · FRC Team 8029
-      </footer>
     </section>
   )
 }

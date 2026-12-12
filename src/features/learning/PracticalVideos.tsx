@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { Play, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
+import { googlePrivacy, youtubeTerms } from '../../app/Policies'
 import { videoTopics, watchUrl, type PracticalVideo } from '../../content/practicalVideos'
 
 function subscribeNetwork(update: () => void) {
@@ -71,6 +72,8 @@ export function PracticalVideos({
 }) {
   const Title = grouped ? 'h4' : 'h3'
   const [loaded, setLoaded] = useState<string | null>(null)
+  const permission = useRef<HTMLDialogElement>(null)
+  const pending = useRef<string | null>(null)
   const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine)
   function renderGrid(chapters: PracticalVideo[]) {
     return (
@@ -94,7 +97,12 @@ export function PracticalVideos({
                   className="btn"
                   disabled={!online}
                   aria-expanded={active}
-                  onClick={() => setLoaded(active ? null : video.slug)}
+                  aria-haspopup={active ? undefined : 'dialog'}
+                  onClick={() => {
+                    if (active) return setLoaded(null)
+                    pending.current = video.slug
+                    permission.current?.showModal()
+                  }}
                 >
                   <Play aria-hidden size={14} />
                   {active
@@ -155,15 +163,59 @@ export function PracticalVideos({
     )
   }
 
-  if (!grouped) return renderGrid(videos)
-  return Object.entries(videoTopics).map(([key, label]) => {
-    const chapters = videos.filter((video) => video.topic === key)
-    if (!chapters.length) return null
-    return (
-      <section className="video-topic" key={key}>
-        <h3 className="video-topic-heading">{label}</h3>
-        {renderGrid(chapters)}
-      </section>
-    )
-  })
+  const grid = !grouped
+    ? renderGrid(videos)
+    : Object.entries(videoTopics).map(([key, label]) => {
+        const chapters = videos.filter((video) => video.topic === key)
+        if (!chapters.length) return null
+        return (
+          <section className="video-topic" key={key}>
+            <h3 className="video-topic-heading">{label}</h3>
+            {renderGrid(chapters)}
+          </section>
+        )
+      })
+
+  return (
+    <>
+      {grid}
+      <dialog ref={permission} aria-label="Load YouTube player?" className="video-permission">
+        <h3>Load YouTube player?</h3>
+        <p>
+          Loading this video connects to Google and YouTube before playback. They receive your IP
+          address, browser details and video selection, and may use cookies or show ads.
+        </p>
+        <p>
+          By continuing, you agree to our{' '}
+          <Link target="_blank" rel="noreferrer" to="/privacy">
+            privacy policy
+          </Link>{' '}
+          and{' '}
+          <a href={youtubeTerms} target="_blank" rel="noreferrer">
+            YouTube’s terms
+          </a>
+          . See{' '}
+          <a href={googlePrivacy} target="_blank" rel="noreferrer">
+            Google’s privacy policy
+          </a>
+          . You can use the checklist without loading the video.
+        </p>
+        <div className="practical-actions">
+          <button className="btn" onClick={() => permission.current?.close()}>
+            Cancel
+          </button>
+          <button
+            className="btn primary"
+            disabled={!online}
+            onClick={() => {
+              permission.current?.close()
+              setLoaded(pending.current)
+            }}
+          >
+            Agree and load video
+          </button>
+        </div>
+      </dialog>
+    </>
+  )
 }

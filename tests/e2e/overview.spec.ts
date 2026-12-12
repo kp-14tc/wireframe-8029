@@ -4,6 +4,8 @@ import { lessons } from '../../src/content'
 test('the first laptop view exposes the lesson, hardware, and three workbenches', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.goto('/')
+  await expect(page.locator('.brand')).toContainText('wireFrame8029')
+  await expect(page).toHaveTitle(/ \| wireFrame8029$/)
   await page.evaluate(() => document.fonts.ready)
   await expect(page.getByRole('link', { name: 'Start learning' })).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Inspect Systemcore hardware' })).toBeInViewport()
@@ -74,6 +76,7 @@ test('phone overview keeps a long unit title, course controls and directory reac
     lessons.filter((l) => l.unit > 0 && l.unit < 10).map((l) => l.id),
   )
   await page.reload()
+  await expect(page.getByRole('link', { name: 'wireFrame8029 home' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Competition Troubleshooting' })).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Continue learning' })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
@@ -131,4 +134,14 @@ test('Systemcore tilts on hover and scroll while the inspection link stays still
   await expect(reflection).toBeHidden()
   await link.click()
   await expect(page).toHaveURL(/simulators\/hardware$/)
+})
+
+test('shared links include the square wF8029 logo before scripts run', async ({ request }) => {
+  const html = await (await request.get('/learn')).text()
+  for (const tag of ['og:image', 'twitter:image']) {
+    const src = html.match(new RegExp(`"${tag}"\\s+content="([^"]+)"`))?.[1]
+    expect(src).toMatch(/^(https?:\/\/[^/]+)?\/assets\/icon-512\.png$/)
+  }
+  const logo = await request.get('/assets/icon-512.png')
+  expect(logo.headers()['content-type']).toContain('image/png')
 })

@@ -188,7 +188,7 @@ export function inspectionSheet(project: Project, layoutFindings: string[], rout
   return (
     '<!doctype html><html lang="en"><meta charset="utf-8"><title>Electrical inspection worksheet</title>' +
     '<style>body{font:15px system-ui;max-width:900px;margin:2em auto;color:#141414}table{border-collapse:collapse;width:100%}td,th{text-align:left;border:1px solid #bbb;padding:.45em}li{margin:.4em 0}tr,h2{break-inside:avoid}h2{break-after:avoid}@media print{body{margin:0;font-size:10pt}thead{display:table-header-group}}</style>' +
-    '<main><h1>Electrical inspection worksheet</h1><h2>' +
+    '<main><h1>Electrical inspection worksheet</h1><p><strong>Training use only.</strong> Simulated results cannot certify safety or competition eligibility. Have a qualified mentor inspect the physical robot before applying power.</p><h2>' +
     escapeXml(project.name) +
     '</h2><p>' +
     escapeXml(architectureProfiles[project.architecture].label) +

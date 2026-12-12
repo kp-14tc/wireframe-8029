@@ -32,6 +32,8 @@ When authorized to publish, create an empty GitHub repository called wireframe-8
 
 Use a feature branch to generate a preview. Test a nested lesson, a simulator and persistence before promoting a deployment. To assign an authorized domain, add it under Project Settings → Domains and install the DNS record Vercel gives the team domain administrator. A Vercel project, domain binding and public deployment were outside this local build.
 
+Shared links use the square wF8029 logo in the initial HTML. The build uses the production hostname from [Vercel’s system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables), falling back to the deployment hostname. On another host, set `SITE_URL` to the site's public HTTPS origin in the build environment so preview crawlers get an absolute image URL.
+
 ## Project guides
 
 See ARCHITECTURE.md for contracts, CURRICULUM.md for instruction and assessment, SIMULATION_MODELS.md for equations, HARDWARE.md and SOURCES.md for verified scope, BRAND.md for visual evidence, and IMPLEMENTATION_STATUS.md for tested features and remaining work. CONTRIBUTING.md describes extension and verification steps.

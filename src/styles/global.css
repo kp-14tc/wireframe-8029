@@ -542,14 +542,12 @@ small {
     margin-top: auto;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px;
     padding: 16px;
     font-size: 13px;
   }
-  .team-sign img {
-    width: 32px;
-    height: 32px;
-    object-fit: contain;
+  .team-sign:is(:hover, :focus-visible) {
+    background: var(--panel2);
   }
   .nav-open .sidebar {
     transform: none;

@@ -1,7 +1,7 @@
 import { HardwareMaterials } from '../../hardware/HardwareMaterials'
 import { legacyPdpRobot } from '../../engine/legacyProject'
 import { useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   CircuitBoard,
   Box,
@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { readStored, writeStored } from '../../app/storage'
+import { manufacturerNotice } from '../../app/Policies'
 import { architectureLabels, makeDevice, makeProject } from '../../engine'
 import type { ElectricalSimulation } from '../../engine'
 import type { Architecture, Project } from '../../types/contracts'
@@ -581,6 +582,12 @@ export function Workbench({
           </span>
         </div>
       </div>
+      <p className="sim-manufacturer-note">
+        {manufacturerNotice}{' '}
+        <Link to="/terms#manufacturers" target="_blank" rel="noreferrer">
+          Manufacturer credits ↗
+        </Link>
+      </p>
     </section>
   )
 }

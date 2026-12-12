@@ -1,7 +1,50 @@
 import { Component, Suspense, useEffect, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import './skeleton.css'
 
 const recoveryKey = 'wireframe8029.workspace-recovery'
+
+function Rows({ count }: { count: number }) {
+  return (
+    <div className="skeleton-rows">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index}>
+          <span className="skeleton-block" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function WorkspaceSkeleton() {
+  const { pathname } = useLocation()
+  const lesson = pathname === '/learn' || pathname.startsWith('/learn/')
+  const bench = pathname.startsWith('/simulators/') || pathname === '/troubleshooting'
+  return (
+    <div className="page workspace-skeleton" role="status">
+      <span className="learning-sr">Loading {lesson ? 'lesson' : bench ? 'simulator' : 'page'}…</span>
+      <div aria-hidden="true" className={lesson ? 'learning-layout' : undefined}>
+        {lesson && <Rows count={10} />}
+        <div>
+          <div className="skeleton-block skeleton-title" />
+          <div className="skeleton-block skeleton-subtitle" />
+          {bench ? (
+            <div className="skeleton-bench">
+              <Rows count={9} />
+              <div className="skeleton-block" />
+              <Rows count={5} />
+            </div>
+          ) : (
+            <>
+              <div className="skeleton-block skeleton-panel" />
+              <Rows count={6} />
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function WorkspaceContent({ route, children }: { route: string; children: ReactNode }) {
   useEffect(() => {
@@ -64,13 +107,7 @@ export default class WorkspaceBoundary extends Component<
         </section>
       )
     return (
-      <Suspense
-        fallback={
-          <p className="page" role="status">
-            Opening workspace…
-          </p>
-        }
-      >
+      <Suspense fallback={<WorkspaceSkeleton />}>
         <WorkspaceContent route={this.props.route}>{this.props.children}</WorkspaceContent>
       </Suspense>
     )

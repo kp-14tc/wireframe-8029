@@ -1,5 +1,5 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Route, Routes, NavLink, Link, useLocation } from 'react-router'
+import { Route, Routes, NavLink, Link, useLocation, useNavigationType } from 'react-router'
 import {
   Activity,
   BookOpen,
@@ -25,6 +25,7 @@ import WorkspaceBoundary from './WorkspaceBoundary'
 import { FirstVisitGuide, Walkthrough } from './Walkthrough'
 import { directorySteps, simulatorSteps, siteSteps, troubleshootingSteps } from './walkthroughs'
 import OfflinePanel from './OfflinePanel'
+import { PolicyPage, policyTitles, SiteFooter, TeamCredit, TrainingDataControls } from './Policies'
 import { SavedNotes } from './StudyNotes'
 import '../styles/learning.css'
 const LearnPage = lazy(() =>
@@ -97,6 +98,7 @@ function Settings({ theme, change }: { theme: string; change: (theme: string) =>
           <Link className="btn" to="/progress">
             View my progress <ChevronRight size={16} />
           </Link>
+          <TrainingDataControls />
         </section>
         <section>
           <OfflinePanel />
@@ -106,7 +108,11 @@ function Settings({ theme, change }: { theme: string; change: (theme: string) =>
   )
 }
 export default function App() {
-  const { pathname, search, key: locationKey } = useLocation()
+  const { pathname, search, hash, key: locationKey } = useLocation()
+  const navigationType = useNavigationType()
+  const policy = (Object.keys(policyTitles) as (keyof typeof policyTitles)[]).find(
+    (key) => pathname.replace(/\/$/, '') === '/' + key,
+  )
   const [welcomeEntry, setWelcomeEntry] = useState(() =>
     readStored('walkthrough-seen', false) ? null : locationKey,
   )
@@ -127,10 +133,13 @@ export default function App() {
     setTour({ scope, entry: locationKey })
   }
   useEffect(() => {
-    if (welcomeEntry === locationKey) writeStored('walkthrough-seen', true)
-    else if (welcomeEntry !== null) setWelcomeEntry(null)
+    if (welcomeEntry === locationKey) {
+      if (!policy) writeStored('walkthrough-seen', true)
+    } else if (welcomeEntry !== null) {
+      setWelcomeEntry(readStored('walkthrough-seen', false) ? null : locationKey)
+    }
     if (tour && tour.entry !== locationKey) setTour(null)
-  }, [locationKey, welcomeEntry, tour])
+  }, [locationKey, welcomeEntry, tour, policy])
   // The circuit tabs share one project and undo history.
   const boundaryKey = /^\/simulators\/(wiring|power|can|meter|logs)\/?$/.test(pathname)
     ? 'circuit:' + (new URLSearchParams(search).get('project') ?? 'general')
@@ -182,7 +191,7 @@ export default function App() {
   const current = navigation
     .flatMap((n) => n.links)
     .find((n) => (n.path === '/' ? pathname === '/' : pathname.startsWith(n.path)))
-  const toolTitle = bench?.title
+  const toolTitle = policy ? policyTitles[policy] : bench?.title
   const welcome = welcomeEntry === locationKey
   const home = pathname === '/'
   const nextTheme = theme === 'dark' ? 'light' : 'dark'
@@ -190,9 +199,11 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
   useEffect(() => {
-    window.scrollTo(0, 0)
-    document.title = (toolTitle ?? current?.title ?? 'Workspace') + ' | Wireframe 8029'
-  }, [pathname, current?.title, toolTitle])
+    const section = policy && hash ? document.getElementById(hash.slice(1)) : null
+    if (section) section.scrollIntoView()
+    else window.scrollTo(0, 0)
+    document.title = (toolTitle ?? current?.title ?? 'Workspace') + ' | wireFrame8029'
+  }, [pathname, hash, policy, current?.title, toolTitle])
   useEffect(() => {
     if (!open) return
     const close = (e: KeyboardEvent) => {
@@ -229,7 +240,7 @@ export default function App() {
                 <X size={16} />
               </button>
             )}
-            <Link className="brand" title="Wireframe 8029 home" to="/" onClick={() => setOpen(false)}>
+            <Link className="brand" title="wireFrame8029 home" to="/" onClick={() => setOpen(false)}>
               <img
                 src={
                   theme === 'light'
@@ -239,7 +250,7 @@ export default function App() {
                 alt=""
               />
               <span>
-                Wireframe <b>8029</b>
+                wireFrame8029
                 <small>FRC · 2027 season</small>
               </span>
             </Link>
@@ -271,12 +282,7 @@ export default function App() {
                 </div>
               ))}
             </nav>
-            <div className="team-sign">
-              <img src="/assets/team-mark.png" alt="" />
-              <div>
-                Steel Bronco Robotics<small>FRC Team 8029</small>
-              </div>
-            </div>
+            <TeamCredit inMenu />
           </div>
           <div className="topbar">
             <button
@@ -297,7 +303,7 @@ export default function App() {
               )}
             </button>
             {narrow && (
-              <Link to="/" className="mobile-brand" aria-label="Wireframe 8029 home">
+              <Link to="/" className="mobile-brand" aria-label="wireFrame8029 home">
                 <img
                   alt=""
                   src={
@@ -306,7 +312,7 @@ export default function App() {
                       : '/assets/wf-8029-transparent.png'
                   }
                 />
-                <span>Wireframe 8029</span>
+                <span>wireFrame8029</span>
               </Link>
             )}
             {home && welcome ? (
@@ -335,7 +341,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} data-navigation={navigationType}>
         {home && <h1 className="learning-sr">Workspace overview</h1>}
         {bench && (
           <div className="tool-context">
@@ -343,9 +349,12 @@ export default function App() {
               <ChevronRight /> Simulator directory
             </Link>
             <span>{bench.group}</span>
+            <Link to="/safety" className="bench-safety" target="_blank" rel="noreferrer">
+              Training only · Robot safety ↗
+            </Link>
           </div>
         )}
-        {!home && welcome && (
+        {!home && !policy && welcome && (
           <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
         )}
         {tour?.entry === locationKey && (
@@ -389,6 +398,9 @@ export default function App() {
             />
             <Route path="/reference/equations" element={<FormulaSheet />} />
             <Route path="/reference/rules" element={<RuleReview />} />
+            <Route path="/privacy" element={<PolicyPage page="privacy" />} />
+            <Route path="/terms" element={<PolicyPage page="terms" />} />
+            <Route path="/safety" element={<PolicyPage page="safety" />} />
             <Route path="/simulators" element={<SimulatorDirectory />} />
             {['hardware', 'migration', 'layout', 'capstone'].map((slug) => (
               <Route key={slug} path={'/simulators/' + slug} element={<Applied tool={slug} />} />
@@ -415,6 +427,7 @@ export default function App() {
           {pathname === '/progress' && <SavedNotes />}
         </WorkspaceBoundary>
       </main>
+      <SiteFooter />
     </div>
   )
 }

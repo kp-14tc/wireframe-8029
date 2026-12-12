@@ -42,7 +42,19 @@ test('loads the timestamped private embed only on request and preserves the offl
     'href',
     /v=Uin91iwJYc8&t=185s/,
   )
-  await clip.getByRole('button', { name: 'Load video at 3:05' }).click()
+  const load = clip.getByRole('button', { name: 'Load video at 3:05' })
+  await load.click()
+  const consent = page.getByRole('dialog', { name: 'Load YouTube player?' })
+  await expect(consent).toBeVisible()
+  await expect(consent.getByRole('link', { name: 'privacy policy', exact: true })).toHaveAttribute(
+    'href',
+    '/privacy',
+  )
+  await consent.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(outbound).toEqual([])
+  await load.click()
+  await consent.getByRole('button', { name: 'Agree and load video' }).click()
   await expect(clip.locator('iframe')).toHaveAttribute(
     'src',
     /youtube-nocookie.com\/embed\/Uin91iwJYc8\?start=185.*autoplay=0/,

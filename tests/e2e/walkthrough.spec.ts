@@ -4,7 +4,7 @@ import { directorySteps, simulatorSteps, troubleshootingSteps } from '../../src/
 
 test('first visit introduces the site, remembers dismissal, and allows replay', async ({ page }) => {
   await page.goto('/simulators/wiring')
-  const welcome = page.getByRole('region', { name: 'Welcome to Wireframe 8029' })
+  const welcome = page.getByRole('region', { name: 'Welcome to wireFrame8029' })
   await expect(welcome).toBeVisible()
   await welcome.getByRole('button', { name: 'Take the tour' }).click()
   const dialog = page.getByRole('dialog')

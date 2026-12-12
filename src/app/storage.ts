@@ -45,6 +45,23 @@ export function writeStored<T>(key: string, value: T) {
   }
   window.dispatchEvent(new Event(changed))
 }
+// Only remove this app's training records. Other apps may share the origin.
+export function clearTrainingData() {
+  const preferences = new Set(['theme', 'component-view', 'walkthrough-seen', 'sidebar-collapsed'])
+  for (const key of memory.keys()) if (!preferences.has(key)) memory.delete(key)
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith(prefix) && !preferences.has(key.slice(prefix.length))) {
+        window.localStorage.removeItem(key)
+      }
+    }
+    return true
+  } catch {
+    return false
+  } finally {
+    window.dispatchEvent(new Event(changed))
+  }
+}
 function subscribe(update: () => void) {
   window.addEventListener(changed, update)
   window.addEventListener('storage', update)

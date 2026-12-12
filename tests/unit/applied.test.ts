@@ -92,6 +92,7 @@ it('prints scoped inspection prompts and escapes learner-supplied names', () => 
   expect(sheet).toContain('Season review · 2026')
   expect(sheet).toContain('Service margin at A')
   expect(sheet).toContain('Practical sign-off')
+  expect(sheet).toContain('Simulated results cannot certify safety')
 })
 
 it('rejects a tapped motion branch during capstone grading', () => {

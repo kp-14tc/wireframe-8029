@@ -342,7 +342,7 @@ export function downloadProject(project: Project) {
     project.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'wireframe-project'
+      .replace(/^-|-$/g, '') || 'wireFrame8029-project'
   }.json`
   anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)

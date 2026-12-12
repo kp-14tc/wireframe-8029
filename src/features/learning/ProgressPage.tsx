@@ -35,7 +35,7 @@ export function ProgressPage() {
       const current = readStored<Attempt[]>('attempts', [])
       const merged = mergeProgress(current, text)
       if (!merged) {
-        setMessage('Choose a valid Wireframe 8029 progress file under 5 MB.')
+        setMessage('Choose a valid wireFrame8029 progress file under 5 MB.')
         return
       }
       writeStored('attempts', merged)

@@ -17,8 +17,7 @@
 .course-actions,
 .unit-meta,
 .unit-meta span,
-.drawing-footer,
-.team-credit {
+.drawing-footer {
   display: flex;
   align-items: center;
 }
@@ -371,15 +370,6 @@
 .path-list a > svg {
   grid-column: 4;
   grid-row: 1/3;
-}
-.team-credit {
-  color: var(--muted);
-  gap: 8px;
-  margin-top: 36px;
-  font-size: 13px;
-}
-.team-credit img {
-  width: 28px;
 }
 .directory .bench-grid {
   display: grid;

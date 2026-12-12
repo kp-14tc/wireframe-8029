@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import type { Attempt } from '../../types/contracts'
 
+// Keep the v1 file identifier stable so older builds can also import new exports.
+const product = 'Wireframe 8029'
 const progressFile = z.object({
-  product: z.literal('Wireframe 8029'),
+  product: z.literal(product),
   version: z.literal(1),
   attempts: z
     .array(
@@ -45,11 +47,11 @@ export function mergeProgress(existing: Attempt[], json: string): Attempt[] | nu
 }
 
 export function downloadProgress(attempts: Attempt[]) {
-  const body = JSON.stringify({ product: 'Wireframe 8029', version: 1, attempts }, null, 2)
+  const body = JSON.stringify({ product, version: 1, attempts }, null, 2)
   const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'wireframe-8029-progress.json'
+  link.download = 'wireFrame8029-progress.json'
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

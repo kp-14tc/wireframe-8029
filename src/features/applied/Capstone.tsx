@@ -255,7 +255,9 @@ export default function Capstone() {
             {checks.every((c) => c.pass) ? 'Virtual commissioning passed' : 'Commissioning review'}
           </h2>
           <p>
-            {checks.filter((c) => c.pass).length} of {checks.length} acceptance checks passed.
+            {checks.filter((c) => c.pass).length} of {checks.length} acceptance checks passed. These
+            results apply only to the simulation. A physical robot still needs mentor review and event
+            inspection.
           </p>
           {checks.map((c) => (
             <div key={c.label} className="acceptance-row">

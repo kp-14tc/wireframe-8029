@@ -1,0 +1,86 @@
+.workspace-skeleton {
+  /* Keep the footer below the fold while long pages are loading. */
+  min-height: calc(100svh - 56px);
+}
+.skeleton-block {
+  display: block;
+  border-radius: var(--radius);
+  background: var(--line);
+}
+.skeleton-title {
+  width: min(72%, 360px);
+  height: clamp(32px, 3.6vw, 48px);
+  margin: 6px 0 18px;
+}
+.skeleton-subtitle {
+  width: min(90%, 520px);
+  height: 15px;
+  margin-bottom: 32px;
+}
+.skeleton-panel {
+  height: clamp(100px, 18vh, 200px);
+  margin-bottom: 24px;
+  background: var(--panel2);
+}
+.skeleton-rows > div {
+  padding: 17px 0;
+  border-top: var(--rule);
+}
+.skeleton-rows span {
+  width: 73%;
+  height: 13px;
+}
+.skeleton-rows > div:nth-child(even) span {
+  width: 56%;
+}
+.skeleton-rows > div:nth-child(3n) span {
+  width: 84%;
+}
+.skeleton-bench {
+  display: grid;
+  grid-template-columns: 16% 1fr 22%;
+  gap: 18px;
+  padding-top: 20px;
+  border-top: var(--rule);
+}
+.skeleton-bench > .skeleton-block {
+  min-height: 55vh;
+  background: radial-gradient(var(--line) 1px, transparent 1px) center / 16px 16px var(--panel);
+}
+@media (max-width: 1024px) {
+  .skeleton-bench {
+    grid-template-columns: 1fr;
+  }
+  .skeleton-bench > .skeleton-rows {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .workspace-skeleton .learning-layout > .skeleton-rows {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-block {
+    animation: skeleton-pulse 1.5s ease-in-out infinite alternate;
+  }
+  #main[data-navigation='PUSH'] > .page:not(.workspace-skeleton) {
+    animation: page-arrive 160ms ease-out;
+  }
+}
+@keyframes skeleton-pulse {
+  from {
+    opacity: 0.52;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes page-arrive {
+  from {
+    translate: 0 3px;
+  }
+  to {
+    translate: 0 0;
+  }
+}

@@ -601,6 +601,20 @@
 .sim-bench-footer strong {
   color: var(--text);
 }
+.sim-manufacturer-note {
+  border-top: 1px solid var(--sim-border);
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.sim-manufacturer-note a {
+  color: var(--text);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sim-field {
   min-width: 0;
   display: grid;

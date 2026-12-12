@@ -2,6 +2,31 @@ import { test, expect } from '@playwright/test'
 
 const toolChunk = /\/assets\/SimulatorPage-[^/]+\.js$/
 
+test('a slow workspace shows a skeleton until the full robot is ready', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/simulators')
+  let release!: () => void
+  const download = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(toolChunk, async (route) => {
+    await download
+    await route.continue()
+  })
+  await page.locator('.full-robot-card').click()
+  const loading = page.locator('.workspace-skeleton')
+  try {
+    await expect(loading).toContainText('Loading simulator')
+    await expect(loading.locator('.skeleton-bench')).toBeInViewport()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(loading.locator('.skeleton-title')).toHaveCSS('animation-name', 'none')
+  } finally {
+    release()
+  }
+  await expect(page.locator('.sim-module-frame')).toHaveCount(4)
+  await expect(loading).toHaveCount(0)
+})
+
 test('opens every simulator from its directory card without a document reload', async ({ page }) => {
   await page.goto('/simulators')
   const cards = page.locator('.bench-card')
