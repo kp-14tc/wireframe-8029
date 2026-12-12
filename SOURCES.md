@@ -17,6 +17,12 @@ The [in-app registry](src/content/sources.ts) is the maintained list of inspecte
 - CTRE’s Pigeon 2.0 bulletin describes the original and vS firmware variants. Read the hardware designation in Phoenix Tuner X before updating an external IMU. [Pigeon 2.0 product specifications](https://store.ctr-electronics.com/products/pigeon-2), [Pigeon 2.0 hardware bulletin](https://store.ctr-electronics.com/blogs/news/pigeon-2-0-hardware-update).
 - NEO V1.1 and NEO 550 classroom comparisons use their 12 V REV product values. For measured comparisons, retain the test supply, motor and controller configuration with the result. [REV NEO V1.1 specifications](https://docs.revrobotics.com/brushless/neo/v1.1), [REV NEO 550 specifications](https://docs.revrobotics.com/brushless/neo/550).
 
+## Practical videos
+
+The [chapter catalog](src/content/practicalVideos.ts) pairs each demonstration with a primary reference and a lesson. On December 12, 2026, all 23 video IDs returned YouTube embed metadata. Chapter links use the publisher’s timestamps where available. The Systemcore panel covers alpha hardware, and FIRST’s 2023 wiring videos show a roboRIO kit. Check the linked hardware documentation before applying either example to another revision.
+
+The [REV Pneumatic Hub guide](https://docs.revrobotics.com/ion-control/ph/gs/wiring) identifies the compressor and pressure switch connections. [REV MAXSwerve wiring photos](https://docs.revrobotics.com/ion-build/motion/maxswerve/wiring-maxswerve) illustrate cable routing, while [CTRE’s generator guide](https://v6.docs.ctr-electronics.com/en/stable/docs/tuner/tuner-swerve/index.html) describes module configuration and verification. Diagnostic chapters use [PhotonVision’s 3D tracking guide](https://docs.photonvision.org/en/latest/docs/apriltag-pipelines/3D-tracking.html) for pose ambiguity, [WPILib’s Log File Viewer](https://docs.wpilib.org/en/stable/docs/software/driverstation/driver-station-log-viewer.html) for interpreting events and [AdvantageScope’s timestamp settings](https://docs.advantagescope.org/more-features/timestamps/) for comparing recorded signals.
+
 ## Source categories
 
 | Claim | Use in the course |

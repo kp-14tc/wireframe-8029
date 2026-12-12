@@ -1013,10 +1013,40 @@
   text-decoration-color: var(--accentText);
 }
 .practical-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: 16px;
   min-width: 0;
 }
-.practical-card h3,
+.reference-filters > div.video-filters {
+  max-width: 42rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.practical-card > * {
+  max-width: 100%;
+}
+.practical-card .practical-actions {
+  margin-top: auto;
+}
+.practical-card .inspection-checklist {
+  width: 100%;
+}
+.video-topic .practical-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.video-topic-heading {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 12px;
+}
+.video-topic + .video-topic {
+  margin-top: 28px;
+  border-top: var(--rule);
+  padding-top: 16px;
+}
+.practical-card :is(h3, h4),
 .tutorial-result h3 {
   font-size: 16px;
   line-height: 1.35;

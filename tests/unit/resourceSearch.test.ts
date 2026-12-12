@@ -7,7 +7,7 @@ import {
   queryWords,
   documentShortcuts,
 } from '../../src/content/resourceSearch'
-import { practicalVideos, watchUrl } from '../../src/content/practicalVideos'
+import { practicalVideos, videoTopics, watchUrl } from '../../src/content/practicalVideos'
 
 it('finds a useful tutorial, official wiring page and shop task in student language', () => {
   expect(findTutorials(lessons, queryWords('why does this pin keep backing out?'))[0].lesson.id).toBe(
@@ -27,4 +27,25 @@ it('resolves each clip to a lesson and each Kraken shortcut to an official recor
   for (const [id] of documentShortcuts('talon', 'systemcore'))
     expect(sources.some((source) => source.id === id)).toBe(true)
   expect(documentShortcuts('controller', 'rio2')[0][0]).toBe('rio2')
+})
+
+it('keeps video chapter links unique and topics in learning order', () => {
+  const chapters = findVideos(practicalVideos, [], 'topic')
+  expect(new Set(chapters.map((v) => v.slug)).size).toBe(chapters.length)
+  expect(new Set(chapters.map(watchUrl)).size).toBe(chapters.length)
+  expect(chapters.filter((v, i) => chapters[i - 1]?.topic !== v.topic).map((v) => v.topic)).toEqual(
+    Object.keys(videoTopics),
+  )
+  for (const v of chapters) {
+    expect(v.youtubeId).toMatch(/^[\w-]{11}$/)
+    expect(new URL(v.guide).protocol).toBe('https:')
+  }
+  const powerpole = findVideos(chapters, queryWords('powerpole'), 'topic')
+  expect(powerpole.map((v) => v.slug)).toEqual([
+    'crimp-powerpole',
+    'inspect-powerpole',
+    'kraken-adapter',
+  ])
+  expect(findVideos(chapters, queryWords('Edwin Yazbec'))).toHaveLength(3)
+  expect(findVideos(chapters, queryWords('wire a kraken'))[0].slug).toBe('kraken-wiring')
 })

@@ -1,6 +1,6 @@
 import type { CourseLesson } from './curriculum'
 import type { CatalogSource } from './sources'
-import type { PracticalVideo } from './practicalVideos'
+import { videoTopics, type PracticalVideo } from './practicalVideos'
 import type { DeviceKind, Architecture } from '../types/contracts'
 
 const aliases: Record<string, string> = {
@@ -109,14 +109,28 @@ export function findDocs(sources: CatalogSource[], words: string[]) {
     .sort((a, b) => b.score - a.score)
     .map((item) => item.source)
 }
-export function findVideos(videos: PracticalVideo[], words: string[]) {
+export function findVideos(videos: PracticalVideo[], words: string[], sort = 'relevance') {
   return videos
     .map((video) => ({
       video,
-      score: relevance(words, video.title, video.keywords, video.equipment + ' ' + video.prompt),
+      score: relevance(
+        words,
+        video.title,
+        video.keywords,
+        [video.publisher, video.equipment, video.prompt, videoTopics[video.topic]].join(' '),
+      ),
     }))
     .filter((item) => item.score)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => {
+      if (sort === 'publisher') {
+        const byPublisher = a.video.publisher.localeCompare(b.video.publisher, 'en')
+        if (byPublisher) return byPublisher
+      }
+      if (sort === 'title' || sort === 'publisher')
+        return a.video.title.localeCompare(b.video.title, 'en')
+      // A stable sort keeps the curated order for topic browsing and equal scores.
+      return sort === 'topic' ? 0 : b.score - a.score
+    })
     .map((item) => item.video)
 }
 

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Play, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
-import { watchUrl, type PracticalVideo } from '../../content/practicalVideos'
+import { videoTopics, watchUrl, type PracticalVideo } from '../../content/practicalVideos'
 
 function subscribeNetwork(update: () => void) {
   window.addEventListener('online', update)
@@ -63,84 +63,107 @@ function InspectionFigure({ video }: { video: PracticalVideo }) {
 export function PracticalVideos({
   videos,
   inLesson = false,
+  grouped = false,
 }: {
   videos: PracticalVideo[]
   inLesson?: boolean
+  grouped?: boolean
 }) {
+  const Title = grouped ? 'h4' : 'h3'
   const [loaded, setLoaded] = useState<string | null>(null)
   const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine)
-  return (
-    <div className="practical-grid">
-      {videos.map((video) => {
-        const stamp = Math.floor(video.start / 60) + ':' + String(video.start % 60).padStart(2, '0')
-        const active = online && loaded === video.slug
-        return (
-          <article
-            key={video.slug}
-            id={inLesson ? 'demo-' + video.slug : undefined}
-            className="panel practical-card"
-          >
-            <h3>{video.title}</h3>
-            <p className="resource-meta">
-              {video.equipment} · {video.publisher} · {stamp}
-            </p>
-            <p>{video.prompt}</p>
-            <div className="practical-actions">
-              <button
-                className="btn"
-                disabled={!online}
-                aria-expanded={active}
-                onClick={() => setLoaded(active ? null : video.slug)}
-              >
-                <Play aria-hidden size={14} />
-                {active ? 'Close player' : online ? 'Load video at ' + stamp : 'Video offline'}
-              </button>
-              <a className="source-link" href={watchUrl(video)} target="_blank" rel="noreferrer">
-                Watch on YouTube <ExternalLink size={13} aria-hidden />
-              </a>
-            </div>
-            {active && (
-              <iframe
-                className="practical-player"
-                title={video.title + ' · ' + video.publisher}
-                src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?start=${video.start}&cc_load_policy=1&playsinline=1&autoplay=0`}
-                referrerPolicy="strict-origin-when-cross-origin"
-                allow="encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
-            )}
-            <details open={inLesson || !online || undefined} className="inspection-checklist">
-              <summary>Bench inspection checklist</summary>
-              {video.diagram && <InspectionFigure video={video} />}
-              <ul>
-                {video.checklist.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <a className="source-link" href={video.guide} target="_blank" rel="noreferrer">
-                {video.guideLabel} ↗
-              </a>
-              {video.slug === 'inspect-powerpole' && (
-                <p>
-                  <a
-                    className="source-link"
-                    href="https://www.youtube.com/watch?v=bnF6INMdT1M&t=255s"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Second inspection example · 4:15 ↗
-                  </a>
-                </p>
+  function renderGrid(chapters: PracticalVideo[]) {
+    return (
+      <div className="practical-grid">
+        {chapters.map((video) => {
+          const stamp = Math.floor(video.start / 60) + ':' + String(video.start % 60).padStart(2, '0')
+          const active = online && loaded === video.slug
+          return (
+            <article
+              key={video.slug}
+              id={inLesson ? 'demo-' + video.slug : undefined}
+              className="panel practical-card"
+            >
+              <Title>{video.title}</Title>
+              <p className="resource-meta">
+                {video.equipment} · {video.publisher}
+              </p>
+              <p>{video.prompt}</p>
+              <div className="practical-actions">
+                <button
+                  className="btn"
+                  disabled={!online}
+                  aria-expanded={active}
+                  onClick={() => setLoaded(active ? null : video.slug)}
+                >
+                  <Play aria-hidden size={14} />
+                  {active
+                    ? 'Close player'
+                    : online
+                      ? video.start
+                        ? 'Load video at ' + stamp
+                        : 'Load video'
+                      : 'Video offline'}
+                </button>
+                <a className="source-link" href={watchUrl(video)} target="_blank" rel="noreferrer">
+                  Watch on YouTube <ExternalLink size={13} aria-hidden />
+                </a>
+              </div>
+              {active && (
+                <iframe
+                  className="practical-player"
+                  title={video.title + ' · ' + video.publisher}
+                  src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?start=${video.start}&cc_load_policy=1&playsinline=1&autoplay=0`}
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                />
               )}
-            </details>
-            {!inLesson && (
-              <Link className="source-link" to={'/learn/' + video.lesson + '#demo-' + video.slug}>
-                Open related tutorial →
-              </Link>
-            )}
-          </article>
-        )
-      })}
-    </div>
-  )
+              <details open={inLesson || !online || undefined} className="inspection-checklist">
+                <summary>Checklist and guide</summary>
+                {video.diagram && <InspectionFigure video={video} />}
+                <ul>
+                  {video.checklist.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <a className="source-link" href={video.guide} target="_blank" rel="noreferrer">
+                  {video.guideLabel} ↗
+                </a>
+                {video.slug === 'inspect-powerpole' && (
+                  <p>
+                    <a
+                      className="source-link"
+                      href="https://www.youtube.com/watch?v=bnF6INMdT1M&t=255s"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Second inspection example · 4:15 ↗
+                    </a>
+                  </p>
+                )}
+              </details>
+              {!inLesson && (
+                <Link className="source-link" to={'/learn/' + video.lesson + '#demo-' + video.slug}>
+                  Open related tutorial →
+                </Link>
+              )}
+            </article>
+          )
+        })}
+      </div>
+    )
+  }
+
+  if (!grouped) return renderGrid(videos)
+  return Object.entries(videoTopics).map(([key, label]) => {
+    const chapters = videos.filter((video) => video.topic === key)
+    if (!chapters.length) return null
+    return (
+      <section className="video-topic" key={key}>
+        <h3 className="video-topic-heading">{label}</h3>
+        {renderGrid(chapters)}
+      </section>
+    )
+  })
 }

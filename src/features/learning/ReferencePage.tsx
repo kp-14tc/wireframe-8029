@@ -1,7 +1,7 @@
 import { ReferenceBookmark } from '../../app/StudyNotes'
 import { ArrowRight, Search, SquareArrowOutUpRight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
-import { practicalVideos } from '../../content/practicalVideos'
+import { practicalVideos, videoTopics } from '../../content/practicalVideos'
 import { findDocs, findTutorials, findVideos, queryWords } from '../../content/resourceSearch'
 import { PracticalVideos } from './PracticalVideos'
 import { lessons, sources } from '../../content'
@@ -63,7 +63,10 @@ export function ReferencePage() {
     const next = new URLSearchParams(window.location.search)
     if (value) next.set(name, value)
     else next.delete(name)
-    if (name === 'type') for (const { field } of fields) next.delete(field)
+    if (name === 'type') {
+      for (const { field } of fields) next.delete(field)
+      next.delete('sort')
+    }
     setParams(next, { replace, preventScrollReset: true })
   }
   const search = queryWords(query)
@@ -78,7 +81,19 @@ export function ReferencePage() {
       ? featuredIds.flatMap((id) => matching.filter((doc) => doc.id === id))
       : matching.slice(0, type === 'all' ? 3 : undefined)
   const tutorials = findTutorials(lessons, search)
-  const videos = findVideos(practicalVideos, search)
+  const videoLibrary = type === 'videos'
+  const topic =
+    videoLibrary && Object.hasOwn(videoTopics, params.get('topic') ?? '') ? params.get('topic') : ''
+  const requestedSort = videoLibrary ? params.get('sort') : null
+  const sort =
+    requestedSort === 'title' || requestedSort === 'publisher' || requestedSort === 'topic'
+      ? requestedSort
+      : search.length
+        ? 'relevance'
+        : 'topic'
+  const videoMatches = findVideos(practicalVideos, search, sort)
+  const videos = topic ? videoMatches.filter((video) => video.topic === topic) : videoMatches
+  const videoCount = new Set(videos.map((video) => video.youtubeId)).size
   const count = { docs: matching.length, tutorials: tutorials.length, videos: videos.length }
   const all = type === 'all'
   const formulaMatches = definitions.filter((entry) =>
@@ -139,19 +154,55 @@ export function ReferencePage() {
             ))}
           </div>
         )}
+        {videoLibrary && (
+          <div className="video-filters">
+            <div className="learning-input">
+              <label htmlFor="video-topic">Topic</label>
+              <select
+                id="video-topic"
+                value={topic || ''}
+                onChange={(e) => update('topic', e.currentTarget.value)}
+              >
+                <option value="">All topics</option>
+                {Object.entries(videoTopics).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label} ({videoMatches.filter((video) => video.topic === key).length})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="learning-input">
+              <label htmlFor="video-sort">Sort by</label>
+              <select
+                id="video-sort"
+                value={sort}
+                onChange={(e) =>
+                  update('sort', e.currentTarget.value === 'relevance' ? '' : e.currentTarget.value)
+                }
+              >
+                {search.length > 0 && <option value="relevance">Best match</option>}
+                <option value="topic">Topic and learning order</option>
+                <option value="title">Title (A–Z)</option>
+                <option value="publisher">Publisher (A–Z)</option>
+              </select>
+            </div>
+          </div>
+        )}
         <div className="reference-result">
           <p role="status">
             {all
               ? [
                   countLabel(count.tutorials, 'tutorial'),
                   countLabel(count.docs, 'document'),
-                  countLabel(count.videos, 'video'),
+                  countLabel(videoCount, 'video'),
                 ].join(' · ')
               : type === 'docs'
                 ? `${count.docs} reference${count.docs === 1 ? '' : 's'}`
-                : countLabel(count[type], type === 'tutorials' ? 'tutorial' : 'video')}
+                : type === 'tutorials'
+                  ? countLabel(count.tutorials, 'tutorial')
+                  : countLabel(videoCount, 'video') + ' · ' + countLabel(count.videos, 'chapter')}
           </p>
-          {(query || fields.some(({ field }) => params.has(field))) && (
+          {(query || requestedSort || fields.some(({ field }) => params.has(field))) && (
             <button
               type="button"
               className="btn"
@@ -218,11 +269,14 @@ export function ReferencePage() {
             <h2>Practical videos</h2>
             {all && videos.length > 2 && (
               <button className="btn" onClick={() => update('type', 'videos')}>
-                All {videos.length} videos →
+                All {countLabel(count.videos, 'chapter')} →
               </button>
             )}
           </header>
-          <PracticalVideos videos={videos.slice(0, all ? 2 : undefined)} />
+          <PracticalVideos
+            videos={videos.slice(0, all ? 2 : undefined)}
+            grouped={videoLibrary && sort === 'topic'}
+          />
         </section>
       )}
       {all && formulaMatches.length > 0 && (

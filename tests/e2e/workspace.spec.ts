@@ -76,8 +76,12 @@ test('downloaded production build serves a previously unopened lesson offline', 
     ),
   ).toBe('image/png')
   await page.goto('/reference?type=videos&q=powerpole')
-  await expect(page.getByRole('button', { name: 'Video offline' })).toHaveCount(2)
-  await page.getByRole('link', { name: 'Open related tutorial' }).first().click()
+  await expect(page.getByRole('button', { name: 'Video offline' })).toHaveCount(3)
+  await page
+    .locator('.practical-card')
+    .filter({ hasText: 'Inspect a Powerpole crimp' })
+    .getByRole('link', { name: 'Open related tutorial' })
+    .click()
   await expect(page.locator('#demo-inspect-powerpole')).toBeInViewport()
   await expect(
     page.getByText('Identify the contact and wire size before comparing it with the drawing.'),
