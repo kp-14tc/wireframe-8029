@@ -48,12 +48,12 @@ export function ProgressPage() {
   return (
     <section className="page learning-page">
       <h1>My progress</h1>
-      <p className="subtitle">Review lesson completion, independent practice and lab evidence.</p>
+      <p className="subtitle">Track lesson checks, independent practice and lab results</p>
       <div className="learning-progress-grid">
         <section className="panel learning-summary">
           <h2>Course completion</h2>
           <p>
-            <strong>
+            <strong className="completion-count">
               {completed} of {core.length}
             </strong>{' '}
             core lesson checks passed
@@ -88,9 +88,7 @@ export function ProgressPage() {
               ))}
             </ul>
           ) : (
-            <p>
-              Practice feedback will appear here when a recent attempt identifies a skill to revisit.
-            </p>
+            <p>When a practice result points to a skill to revisit, its lesson will appear here.</p>
           )}
           <Link className="btn" to="/practice?mode=unit">
             Open unit assessments <ArrowRight size={15} />
@@ -121,11 +119,11 @@ export function ProgressPage() {
                     <Link to={`/learn/${lesson.id}`}>{lesson.title}</Link>
                   </th>
                   <td>{level}</td>
-                  <td>
+                  <td data-label="Correct / attempts">
                     {correct} / {total}
                   </td>
-                  <td>{independent}</td>
-                  <td>{hints}</td>
+                  <td data-label="Independent">{independent}</td>
+                  <td data-label="Hints">{hints}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,19 +1,6 @@
-import {
-  deviceAngle,
-  turnedPoint,
-  turnedSide,
-  turnedSize,
-  turnTransform,
-  type Side,
-} from '../../hardware/orientation'
-import {
-  mountedPosition,
-  workspaceModules,
-  schematicWidth,
-  schematicHeight,
-  schematicPin,
-} from '../simulators/deviceGeometry'
-import { routingObstacles, routeWire, svgWirePath, type Point } from '../simulators/wireRouting'
+import { deviceAngle, turnedSize, turnTransform } from '../../hardware/orientation'
+import { wiringBoard, schematicWidth, schematicHeight, schematicPin } from '../simulators/deviceGeometry'
+import { planWires, svgWirePath, type Point } from '../simulators/wireRouting'
 import { architectureProfiles, hardwareProfiles } from '../../hardware/profiles'
 import { reviewRules, type Edition } from '../../engine/rules/season'
 import { simulate } from '../../engine'
@@ -109,7 +96,6 @@ export function documentProject(p: Project) {
   ])
 }
 export function schematicSvg(project: Project) {
-  type Endpoint = { x: number; y: number; side: Side; signal: Signal }
   const styles: Record<Signal, { color: string; dash: string }> = {
     positive: { color: '#aa2630', dash: '' },
     negative: { color: '#353e46', dash: '3 3' },
@@ -122,61 +108,34 @@ export function schematicSvg(project: Project) {
     high: { color: '#875900', dash: '7 3' },
     low: { color: '#177353', dash: '8 3 2 3' },
   }
-  const points = new Map<string, Endpoint>()
-  const modules = workspaceModules(project.devices)
-  const boxes = project.devices.map((device) => {
-    const d = device.mk5i
-      ? {
-          ...device,
-          ...mountedPosition(device, modules.get(device.mk5i.id)!, project.architecture, false),
-        }
-      : device
+  const board = wiringBoard(project.devices, project.architecture, false)
+  const signals = new Map<string, Signal>()
+  const boxes = project.devices.map((d, i) => {
     const ports = diagramTerminals(d, project.architecture)
+    for (const port of ports) signals.set(d.id + ':' + port.id, port.signal)
     const h = schematicHeight(ports.length),
       angle = deviceAngle(d)
-    for (const [i, port] of ports.entries()) {
-      const base = schematicPin(i),
-        p = turnedPoint(base.x, base.y, schematicWidth, h, angle)
-      points.set(d.id + ':' + port.id, {
-        x: d.x + p.x,
-        y: d.y + p.y,
-        signal: port.signal,
-        side: turnedSide(base.side, angle),
-      })
+    return {
+      ...d,
+      x: board.boxes[i].left,
+      y: board.boxes[i].top,
+      ports,
+      h,
+      angle,
+      ...turnedSize(schematicWidth, h, angle),
     }
-    return { ...d, ports, h, angle, ...turnedSize(schematicWidth, h, angle) }
   })
   const routed: Point[] = []
-  const obstacles = boxes.map((b) => ({
-    id: b.id,
-    left: b.x,
-    top: b.y,
-    right: b.x + b.width,
-    bottom: b.y + b.height,
-  }))
-  const lanes = Array.from({ length: 5 }, (_, i) => routingObstacles(obstacles, i))
+  const { routes } = planWires(project.wires, board.contacts, board.boxes)
   const overlay: string[] = []
   const wires = project.wires
-    .map((w, i) => {
-      const a = points.get(w.a),
-        b = points.get(w.b)
-      if (!a || !b) return ''
-      const contact = (point: Endpoint, address: string) => ({
-        ...point,
-        device: address.split(':')[0],
-        side: point.side,
-      })
-      const result = routeWire(
-        contact(a, w.a),
-        contact(b, w.b),
-        obstacles,
-        w.route,
-        lanes[i % lanes.length],
-      )
+    .map((w) => {
+      const result = routes.get(w.id)
+      if (!result) return ''
       routed.push(...result.points)
       const path = svgWirePath(result.points)
-      const style = styles[a.signal]
-      const markup = `<path d="${path}" fill="none" stroke="${style.color}" stroke-dasharray="${style.dash}" stroke-width="1.5"><title>${escapeXml(w.id + ' · ' + w.a + ' to ' + w.b)}</title></path>`
+      const style = styles[signals.get(w.a)!]
+      const markup = `<path d="${path}" fill="none" stroke="white" stroke-width="4"/><path d="${path}" fill="none" stroke="${style.color}" stroke-dasharray="${style.dash}" stroke-width="1.5"><title>${escapeXml(w.id + ' · ' + w.a + ' to ' + w.b)}</title></path>`
       if (w.route?.some((p) => p.through?.length)) {
         overlay.push(markup)
         return ''

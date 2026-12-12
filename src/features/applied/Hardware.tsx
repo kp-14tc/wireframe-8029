@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowUpRight, Cpu } from 'lucide-react'
-import ControllerDrawing from '../../components/ControllerDrawing'
+import { ArrowUpRight } from 'lucide-react'
+import ControllerDrawing, { type InterfaceName } from '../../components/ControllerDrawing'
 import { hardwareSources } from '../../hardware/profiles'
 const ports = [
   [
@@ -37,10 +37,34 @@ const ports = [
   [
     'Compute',
     'Robot code and I/O',
-    'The Raspberry Pi Compute Module 5 hosts the main application. An RP2350 handles reconfigurable I/O. Record the installed controller image and vendor software versions during commissioning.',
+    'The processors are inside the enclosure, beneath the faceplate. The Raspberry Pi Compute Module 5 hosts the main application. An RP2350 handles reconfigurable I/O. Record the installed controller image and vendor software versions during commissioning.',
     'systemcore',
   ],
-] as const
+  [
+    'LINK',
+    'Recessed connector',
+    'Find LINK between PWR/BRIDGE and the first CAN socket. The four numbered USB ports sit on the opposite edge.',
+    'production',
+  ],
+  [
+    'RSL',
+    'Robot signal light',
+    'Find the two-position RSL socket at the lower left, beside Smart I/O 0. Select the same connector on the realistic wiring workbench.',
+    'production',
+  ],
+  [
+    'Status display',
+    'Controller indicators',
+    'The three windows beside the screen are marked PWR, MODE and STATUS. The colours here illustrate the face markings and do not report live robot state.',
+    'production',
+  ],
+  [
+    'CONF',
+    'Configuration button',
+    'The recessed button marked CONF sits just left of the PWR/BRIDGE connector.',
+    'production',
+  ],
+] as const satisfies readonly [InterfaceName, string, string, keyof typeof hardwareSources][]
 const cableDetails: Record<
   number,
   { name: string; page: number; pins: string[]; note: string; lab: string; action: string }
@@ -84,24 +108,36 @@ export default function Hardware() {
     cable = cableDetails[index]
   return (
     <>
-      <div className="hardware-study">
-        <div className="hardware-picture">
-          <ControllerDrawing onInspect={setIndex} selected={index} />
-        </div>
-        <small>Functional illustration · approximate enclosure geometry</small>
-      </div>
-      <div className="applied-split">
-        <div className="applied-options" aria-label="Controller interfaces">
-          {ports.map(([name], i) => (
-            <button key={name} aria-pressed={i === index} onClick={() => setIndex(i)}>
-              <Cpu size={15} />
-              {name}
-            </button>
-          ))}
+      <div className="applied-split inspector">
+        <div className="hardware-study">
+          <div className="instrument-plate">
+            <div className="hardware-picture">
+              <ControllerDrawing
+                onInspect={(name) => setIndex(ports.findIndex(([label]) => label === name))}
+                selected={port[0]}
+              />
+            </div>
+            <div className="plate-key">
+              <span>Top view · {port[0]}</span>
+              <a
+                href="https://docs.limelightvision.io/docs/resources/downloads#cad"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Limelight CAD <ArrowUpRight />
+              </a>
+            </div>
+          </div>
+          <div className="applied-options" aria-label="Controller interfaces">
+            {ports.map(([name], i) => (
+              <button key={name} aria-pressed={i === index} onClick={() => setIndex(i)}>
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="panel applied-panel">
-          <p className="eyebrow">Interface inspection</p>
-          <h2>{port[0]}</h2>
+          <h2 aria-live="polite">{port[0]}</h2>
           <h3>{port[1]}</h3>
           <p>{port[2]}</p>
           {cable && (
@@ -153,7 +189,7 @@ export default function Hardware() {
           </a>
         </div>
       </div>
-      <Link className="btn" to="/simulators/wiring">
+      <Link className="btn" to="/simulators/wiring?view=realistic">
         Open wiring workbench
       </Link>
     </>

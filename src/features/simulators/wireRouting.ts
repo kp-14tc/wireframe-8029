@@ -1,4 +1,4 @@
-import type { RoutePin } from '../../types/contracts'
+import type { RoutePin, Wire } from '../../types/contracts'
 // All coordinates are in board space. A route changes only the drawing of a conductor.
 export interface Point {
   x: number
@@ -45,7 +45,8 @@ function compact(points: Point[]) {
       a &&
       b &&
       ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) &&
-      dist(a, p) === dist(a, b) + dist(b, p)
+      (b.x - a.x) * (p.x - b.x) >= 0 &&
+      (b.y - a.y) * (p.y - b.y) >= 0
     )
       out.pop()
     out.push(p)
@@ -181,8 +182,8 @@ function routeLeg(a: Point, b: Point, boxes: BoardBox[]): Point[] {
   return compact(elbows.sort((u, v) => hits(u) - hits(v))[0])
 }
 
-export function routingObstacles(bodies: BoardBox[], lane: number) {
-  const gap = 8 + (lane % 5) * 2
+function routingObstacles(bodies: BoardBox[]) {
+  const gap = 8
   // Preserve even narrow passages. A fixed margin would merge two nearby devices
   // and force a lead through the second body on its way out of the first.
   return bodies.map((r) => {
@@ -210,12 +211,134 @@ export function routingObstacles(bodies: BoardBox[], lane: number) {
   })
 }
 
+// Route the board together. A terminal can have several unavoidable short leads,
+// but a long shared run hides both the wire colour and its click target.
+interface Run {
+  horizontal: boolean
+  line: number
+  lo: number
+  hi: number
+}
+function run(a: Point, b: Point): Run {
+  const horizontal = a.y === b.y
+  const k = horizontal ? 'x' : 'y'
+  return { horizontal, line: horizontal ? a.y : a.x, lo: Math.min(a[k], b[k]), hi: Math.max(a[k], b[k]) }
+}
+
+const laneWidth = 9
+function conflict(segment: Run, taken: Run[]) {
+  if (segment.hi === segment.lo) return 0
+  let penalty = 0
+  for (const other of taken) {
+    if (segment.horizontal === other.horizontal) {
+      const separation = Math.abs(segment.line - other.line)
+      if (separation >= laneWidth) continue
+      const overlap = Math.min(segment.hi, other.hi) - Math.max(segment.lo, other.lo)
+      if (overlap > 0) penalty += overlap * (laneWidth - separation)
+    } else if (
+      segment.line > other.lo &&
+      segment.line < other.hi &&
+      other.line > segment.lo &&
+      other.line < segment.hi
+    )
+      penalty += 28
+  }
+  return penalty
+}
+
+// Slide a congested straight run, extending its neighbouring turns. At the
+// ends add a jog so the contact and the mandatory exit never move.
+function separateRuns(path: Point[], obstacles: BoardBox[], taken: Run[]) {
+  if (!taken.length) return path
+  const points = [...path]
+  const cost = (a: Point, b: Point) => dist(a, b) + conflict(run(a, b), taken)
+  for (let i = points.length - 1; i > 0; i--) {
+    const a = points[i - 1],
+      b = points[i]
+    const segment = run(a, b)
+    if (segment.hi - segment.lo < laneWidth || !conflict(segment, taken)) continue
+    const prev = points[i - 2] ?? a,
+      next = points[i + 1] ?? b
+    const axis = segment.horizontal ? 'y' : 'x'
+    if ((prev !== a && prev[axis] === a[axis]) || (next !== b && next[axis] === b[axis])) continue
+    let best = cost(prev, a) + cost(a, b) + cost(b, next)
+    let choice: Point[] | undefined
+    for (let lane = 1; lane <= 16; lane++) {
+      for (const delta of [lane * laneWidth, -lane * laneWidth]) {
+        const pos = segment.line + delta
+        if (pos === prev[axis] || pos === next[axis]) continue
+        // Do not double back over the next elbow.
+        if (
+          (pos - prev[axis]) * (segment.line - prev[axis]) < 0 ||
+          (pos - next[axis]) * (segment.line - next[axis]) < 0
+        )
+          continue
+        const p = { ...a, [axis]: pos },
+          q = { ...b, [axis]: pos }
+        if (
+          obstacles.some((box) => crosses(prev, p, box) || crosses(p, q, box) || crosses(q, next, box))
+        )
+          continue
+        const score =
+          cost(prev, p) + cost(p, q) + cost(q, next) + (prev === a ? 22 : 0) + (next === b ? 22 : 0)
+        if (score < best) {
+          best = score
+          choice = [p, q]
+        }
+      }
+    }
+    if (choice)
+      points.splice(i - 1, 2, ...(prev === a ? [a] : []), ...choice, ...(next === b ? [b] : []))
+  }
+  return compact(points)
+}
+
+export function planWires(wires: Wire[], contacts: Map<string, Contact>, bodies: BoardBox[]) {
+  const obstacles = routingObstacles(bodies)
+  const routes = new Map<string, ReturnType<typeof routeWire>>()
+  const taken: Run[] = []
+  const jobs = wires.flatMap((wire) => {
+    const a = contacts.get(wire.a),
+      b = contacts.get(wire.b)
+    return a && b ? [{ wire, a, b, priority: wire.route?.length ? -1 : dist(a, b) }] : []
+  })
+  // Reserve manual routes first, then the short local connections. JSON array
+  // order, selection, filtering and zoom must never decide the routing order.
+  jobs.sort((a, b) => a.priority - b.priority || (a.wire.id < b.wire.id ? -1 : 1))
+  for (const { wire, a, b } of jobs) {
+    const route = routeWire(a, b, bodies, wire.route, obstacles, taken)
+    routes.set(wire.id, route)
+    for (let i = 1; i < route.points.length; i++) taken.push(run(route.points[i - 1], route.points[i]))
+  }
+  // React Flow normally fits nodes alone. A saved bend can be well beyond
+  // them, leaving a route that looks disconnected when the project opens.
+  let left = Math.min(...bodies.map((b) => b.left)),
+    right = Math.max(...bodies.map((b) => b.right))
+  let top = Math.min(...bodies.map((b) => b.top)),
+    bottom = Math.max(...bodies.map((b) => b.bottom))
+  const width = right - left,
+    height = bottom - top
+  for (const route of routes.values())
+    for (const point of route.points) {
+      left = Math.min(left, point.x)
+      top = Math.min(top, point.y)
+      right = Math.max(right, point.x)
+      bottom = Math.max(bottom, point.y)
+    }
+  const extendedBounds =
+    right - left > width + 24 || bottom - top > height + 24
+      ? { x: left, y: top, width: right - left, height: bottom - top }
+      : null
+  return { routes, obstacles, extendedBounds }
+}
+
 export function routeWire(
   a: Contact,
   b: Contact,
   bodies: BoardBox[],
   pins: RoutePin[] = [],
-  boxes = routingObstacles(bodies, 0),
+  boxes = routingObstacles(bodies),
+  taken: Run[] = [],
 ) {
   const start = escapeContact(a, boxes, bodies),
     end = escapeContact(b, boxes, bodies)
@@ -235,15 +358,35 @@ export function routeWire(
       before?.through || after?.through
         ? boxes.filter((b) => !allowed(before, after, b) && !allowed(after, before, b))
         : boxes
-    const path = routeLeg(anchors[leg], anchors[leg + 1], obstacles)
+    const base = routeLeg(anchors[leg], anchors[leg + 1], obstacles)
+    const path = pins.length ? base : separateRuns(base, obstacles, taken)
     for (let i = 1; i < path.length; i++) {
       points.push(path[i])
       segments.push({ a: path[i - 1], b: path[i], leg })
     }
   }
   points.push(...end.slice(0, -1).reverse())
-  return { points: compact(points), segments, pins: anchors.slice(1, -1) }
+  return { a, b, points: compact(points), segments, pins: anchors.slice(1, -1) }
 }
 
-export const svgWirePath = (points: Point[]) =>
-  points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ')
+// Only round the drawn jacket. Keep anchors, drag handles and clearance checks
+// on the routed centreline. Short stubs limit the radius at either end.
+export function svgWirePath(points: Point[], radius = 0) {
+  return points
+    .map((p, i) => {
+      const a = points[i - 1],
+        b = points[i + 1]
+      if (!a) return 'M' + p.x + ' ' + p.y
+      if (!b || !radius) return 'L' + p.x + ' ' + p.y
+      const before = Math.hypot(a.x - p.x, a.y - p.y),
+        after = Math.hypot(b.x - p.x, b.y - p.y)
+      const r = Math.min(radius, before / 2, after / 2)
+      if (!r) return 'L' + p.x + ' ' + p.y
+      const startX = p.x + ((a.x - p.x) * r) / before,
+        startY = p.y + ((a.y - p.y) * r) / before
+      const endX = p.x + ((b.x - p.x) * r) / after,
+        endY = p.y + ((b.y - p.y) * r) / after
+      return `L${startX} ${startY} Q${p.x} ${p.y} ${endX} ${endY}`
+    })
+    .join(' ')
+}

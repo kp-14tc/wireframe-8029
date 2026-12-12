@@ -22,7 +22,7 @@ export default function FormulaSheet() {
       </Link>
       <h1>Electrical calculations</h1>
       <p className="subtitle">
-        Check a predicted voltage drop or bus resistance before taking a virtual measurement.
+        Predict voltage drop or bus resistance before measuring it in the simulator
       </p>
       <div className="applied-split">
         <article className="panel applied-panel">

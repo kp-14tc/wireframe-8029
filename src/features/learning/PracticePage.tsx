@@ -107,7 +107,7 @@ export function PracticePage() {
           </button>
         ))}
       </div>
-      <div className="panel learning-assessment">
+      <div className="learning-assessment">
         {mode === 'wiring' ? (
           <WiringAssessment />
         ) : (

@@ -123,19 +123,19 @@ export default function SimulatorPage() {
         <Link className="btn sim-reference-link" to="/reference">
           Reference library <ArrowUpRight size={15} aria-hidden />
         </Link>
+        {coreTool && (
+          <nav className="sim-tool-tabs" aria-label="Circuit workspace tools">
+            {coreTools.map((id) => (
+              <NavLink
+                to={`/simulators/${id}${workspace === 'general' ? '' : `?project=${workspace}`}`}
+                key={id}
+              >
+                {benches.find((item) => item.id === id)?.title ?? id}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
-      {coreTool && (
-        <nav className="sim-tool-tabs" aria-label="Circuit workspace tools">
-          {coreTools.map((id) => (
-            <NavLink
-              to={`/simulators/${id}${workspace === 'general' ? '' : `?project=${workspace}`}`}
-              key={id}
-            >
-              {benches.find((item) => item.id === id)?.title ?? id}
-            </NavLink>
-          ))}
-        </nav>
-      )}
       {coreTool ? (
         <CircuitSimulator key={workspace} tool={coreTool} workspace={workspace} />
       ) : tool === 'motor' ? (

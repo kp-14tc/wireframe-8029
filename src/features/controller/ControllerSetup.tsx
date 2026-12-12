@@ -179,8 +179,7 @@ export default function ControllerSetup() {
         </div>
         <h1>Systemcore setup and diagnostics</h1>
         <p className="subtitle">
-          Restore Team 8029 communications on a virtual Systemcore with a documented 2027 prerelease
-          stack.
+          Restore Team 8029’s connection to a virtual Systemcore using 2027 prerelease software
         </p>
       </header>
       <div className="setup-toolbar" aria-label="Lab mode">

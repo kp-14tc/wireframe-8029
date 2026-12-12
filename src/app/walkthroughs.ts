@@ -62,7 +62,7 @@ export const simulatorSteps: Record<ArtKind, TourStep[]> = {
     {
       target: '.sim-canvas-top',
       title: 'Explore the robot',
-      text: 'Switch between Schematic and Realistic. Use the filters to trace a connection. Select an MK5i plate to move the whole module, a component to inspect it, or a wire to adjust its route.',
+      text: 'Select a component or an MK5i plate to highlight its wires. Filter by signal or select one wire to see its endpoints and adjust its route. Clear the trace to see the whole circuit.',
     },
     {
       target: '.sim-inspector',

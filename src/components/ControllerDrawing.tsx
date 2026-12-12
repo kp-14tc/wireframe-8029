@@ -1,318 +1,206 @@
-import { useId } from 'react'
-type Point = [number, number, number]
-const project = ([x, y, z]: Point) => [84 + x * 1.05 + y * 0.65, 131 + x * 0.29 - y * 0.54 - z * 0.88]
-const points = (...vertices: Point[]) => vertices.map((p) => project(p).join(',')).join(' ')
-const outline = '#b9c1cc'
-function Solid({
-  x,
-  y,
-  w,
-  d,
-  z,
-  h,
-  fill = '#30343b',
-  edge = outline,
-}: {
-  x: number
-  y: number
-  w: number
-  d: number
-  z: number
-  h: number
-  fill?: string
-  edge?: string
-}) {
-  const a: Point = [x, y, z + h],
-    b: Point = [x + w, y, z + h],
-    c: Point = [x + w, y + d, z + h],
-    e: Point = [x, y + d, z + h]
+import { canCenters, ioCenters, usbCenters, i2cCenters } from '../hardware/systemcoreLayout'
+
+// The simplified STEP has closed sockets. Draw their recesses, printed legends
+// and indicator colours on the corresponding planes in both views.
+export function SystemcoreDetails({ angled = false }: { angled?: boolean }) {
+  const rise = (mm: number) => (angled ? `translate(0 ${-mm * 0.716})` : undefined)
+  function socket(x: number, y: number, count: number) {
+    const h = count * 2.55 + 1
+    return (
+      <g key={x} transform={`translate(${x} ${y})`}>
+        <rect x="-3.25" y={-h / 2} width="6.5" height={h} fill="#17191d" />
+        <rect x="-2.95" y={-h / 2 + 0.35} width="5.2" height={h - 0.6} fill="#07080a" />
+        <path d="M2 -1.65h.85v3.3H2" fill="#a1a5ab" />
+        {Array.from({ length: count }, (_, i) => (
+          <rect key={i} x="-1" y={-h / 2 + 1.5 + i * 2.55} width=".6" height=".65" fill="#c6a359" />
+        ))}
+      </g>
+    )
+  }
   return (
-    <g stroke={edge} strokeWidth=".68" strokeLinejoin="round">
-      <polygon points={points(a, b, [x + w, y, z], [x, y, z])} fill="#14171c" />
-      <polygon points={points(b, c, [x + w, y + d, z], [x + w, y, z])} fill="#292d34" />
-      <polygon points={points(a, b, c, e)} fill={fill} />
-    </g>
-  )
-}
-function TopText({
-  x,
-  y,
-  z = 24,
-  size = 6,
-  children,
-  fill = '#d6dce4',
-}: {
-  x: number
-  y: number
-  z?: number
-  size?: number
-  children: React.ReactNode
-  fill?: string
-}) {
-  const [a, b] = project([x, y, z])
-  return (
-    <text
-      transform={`matrix(1.05 .29 -.65 .54 ${a} ${b})`}
-      fontFamily="monospace"
-      fontSize={size}
-      fill={fill}
-    >
-      {children}
-    </text>
-  )
-}
-function Port({
-  x,
-  y,
-  w = 10,
-  d = 15,
-  h = 8,
-  pins = 2,
-  metal = false,
-}: {
-  x: number
-  y: number
-  w?: number
-  d?: number
-  h?: number
-  pins?: number
-  metal?: boolean
-}) {
-  return (
-    <g>
-      <polygon
-        points={points([x - 3, y - 4, 24], [x + w, y - 4, 24], [x + w, y + d, 24], [x - 3, y + d, 24])}
-        fill="#050609"
-        opacity=".65"
+    <g fill="#f6f6f5" fontSize="2.15" fontWeight="500" textAnchor="middle">
+      <text x="17.75" y="13.5">
+        CONF
+      </text>
+      <rect x="25.4" y="3.6" width="8.3" height="9" fill="#101114" />
+      {[28, 31.1].map((x) => (
+        <g key={x}>
+          {[6.5, 9.5].map((y) => (
+            <rect key={y} x={x - 0.35} y={y - 0.35} width=".7" height=".7" fill="#ba9e69" />
+          ))}
+        </g>
+      ))}
+      <text x="28.8" y="20.2">
+        PWR/BRIDGE
+      </text>
+      <rect
+        x="42.5"
+        y="6.25"
+        width="8"
+        height="2.5"
+        rx="1.25"
+        fill="#101114"
+        stroke="#d4d4d4"
+        strokeWidth=".4"
       />
-      <Solid x={x} y={y} w={w} d={d} z={24} h={h} fill={metal ? '#a6adb6' : '#4b515b'} />
-      <Solid x={x + 1.5} y={y + 2} w={w - 3} d={d - 4} z={24 + h} h={0} fill="#07090e" edge="#69727e" />
-      {Array.from({ length: pins }, (_, i) => (
-        <Solid
-          key={i}
-          x={x + 2 + ((w - 4) * (i + 0.5)) / pins}
-          y={y + 4}
-          w={0.9}
-          d={Math.max(1, d - 8)}
-          z={24 + h}
-          h={0.8}
-          fill="#ddd0b5"
-          edge="#c6b697"
-        />
+      <text x="46.5" y="16">
+        LINK
+      </text>
+      {canCenters.map((x, i) => (
+        <g key={x}>
+          {socket(x, 7.2, 2)}
+          <text x={x} y="15.8">
+            S{i}
+          </text>
+        </g>
+      ))}
+      <text x="90.25" y="19.5">
+        CAN BUS
+      </text>
+      {['PWR', 'MODE', 'STATUS'].map((label, i) => (
+        <g key={label}>
+          <text x="34.3" y={26 + 4.6 * i} textAnchor="end">
+            {label}
+          </text>
+          <rect
+            x="37.65"
+            y={23.35 + 4.6 * i}
+            width="5.8"
+            height="3.5"
+            rx=".6"
+            fill={['#42af6a', '#f7db4c', '#cf4441'][i]}
+          />
+        </g>
+      ))}
+      <rect x="44.5" y="23.35" width="23.5" height="12.8" rx=".6" fill="#15171b" />
+      <g transform={rise(5.44)}>
+        <path fill="#cec94b" d="M121.7 23.5h9.4v3h1.8v5.8h-1.8v3.1h-9.4z" />
+        <path fill="#66611b" d="M123 25h7v2h1v5h-1v2h-7z" />
+        <path stroke="#53bb69" strokeWidth="1.2" d="M132.5 22v2.8" />
+        <path stroke="#ebae29" strokeWidth="1.2" d="M132.5 34v2.8" />
+      </g>
+      <text x="8" y="50.6">
+        RSL
+      </text>
+      {socket(8, 57.48, 2)}
+      <text x="39" y="50.6">
+        SMART I/O
+      </text>
+      {ioCenters.map((x, i) => (
+        <g key={x}>
+          <text x={x} y="55.1">
+            {i}
+          </text>
+          <g transform={rise(1.42)}>{socket(x, 63.25, 3)}</g>
+        </g>
+      ))}
+      <text x="93" y="44.3">
+        USB
+      </text>
+      {usbCenters.map((x, i) => (
+        <g key={x}>
+          <text x={x} y="48">
+            {i}
+          </text>
+          <g transform={rise(3.3)}>
+            <rect
+              x={x - 2.7}
+              y="52.9"
+              width="5.4"
+              height="12.8"
+              rx=".5"
+              fill="#16171b"
+              stroke="#afb2bb"
+              strokeWidth=".55"
+            />
+            <rect
+              x={x - 0.4}
+              y="53.9"
+              width="1.9"
+              height="10.8"
+              fill="#424dcc"
+              stroke="#8189de"
+              strokeWidth=".2"
+            />
+          </g>
+        </g>
+      ))}
+      <text x="123.6" y="42.9">
+        I2C
+      </text>
+      {i2cCenters.map((x, i) => (
+        <g key={x}>
+          <text x={x} y="46">
+            {i}
+          </text>
+          <g transform={rise(1.42)}>{socket(x, 54.7, 4)}</g>
+        </g>
       ))}
     </g>
   )
 }
-// Use the same solids for the visible sockets and their interactive outlines.
-const bridge = { x: 15, y: 90, w: 17, d: 15, h: 12, pins: 4 }
-const can = Array.from({ length: 5 }, (_, i) => ({ x: 83 + i * 24, y: 91, w: 13, d: 16, h: 10 }))
-const smart = Array.from({ length: 6 }, (_, i) => ({
-  x: 14 + i * 12.4,
-  y: 13,
-  w: 9.5,
-  d: 13,
-  h: 9,
-  pins: 3,
-}))
-const usb = Array.from({ length: 4 }, (_, i) => ({
-  x: 111 + i * 14,
-  y: 11,
-  w: 9.5,
-  d: 21,
-  h: 16,
-  pins: 1,
-  metal: true,
-}))
-const fourPin = [184, 201].map((x) => ({ x, y: 11, w: 13, d: 16, h: 10, pins: 4 }))
-const ethernet = { x: 197, y: 46, w: 23, d: 25, h: 17, pins: 8, metal: true }
-const compute = { x: 29, y: 46, w: 45, d: 26, h: 2 }
-const regions = [
-  { label: 'Power / Bridge', sockets: [bridge] },
-  { label: 'CAN', sockets: can },
-  { label: 'Smart I/O', sockets: smart },
-  { label: 'Ethernet', sockets: [ethernet] },
-  { label: 'USB / I²C', sockets: [...usb, ...fourPin] },
-  { label: 'Compute', sockets: [compute] },
-]
-function silhouette({ x, y, w, d, h }: typeof compute) {
-  const z = 24 + h
-  return points(
-    [x, y, z],
-    [x, y + d, z],
-    [x + w, y + d, z],
-    [x + w, y + d, 24],
-    [x + w, y, 24],
-    [x, y, 24],
-  )
-}
-export default function ControllerDrawing({
-  onInspect,
-  selected,
-}: { onInspect?: (index: number) => void; selected?: number } = {}) {
-  const pattern = useId()
+
+type Bounds = [number, number, number, number]
+const targets = {
+  'Power / Bridge': [[23, 1, 13, 16.6]],
+  CAN: canCenters.map((x) => [x - 5.4, 1.5, 10.8, 11.5]),
+  'Smart I/O': [[16, 56.4, 46, 13.5]],
+  Ethernet: [[108.6, 17.8, 26, 23.4]],
+  'USB / I²C': [
+    [70.6, 50, 44.3, 18.5],
+    [115.4, 46.7, 16.8, 16.2],
+  ],
+  Compute: [[72, 21, 35, 18]],
+  LINK: [[37.6, 1, 17.8, 13]],
+  RSL: [[2.6, 51.7, 11, 11.6]],
+  'Status display': [[35, 20.7, 35.5, 18]],
+  CONF: [[12, 2, 10.4, 10.4]],
+} satisfies Record<string, Bounds[]>
+export type InterfaceName = keyof typeof targets
+type Props = { selected?: InterfaceName; onInspect?: (label: InterfaceName) => void }
+export default function ControllerDrawing({ selected, onInspect }: Props) {
+  if (!onInspect)
+    return (
+      <svg className="controller-drawing" aria-hidden="true" viewBox="0 0 152 100">
+        <image width="152" height="100" href="/assets/systemcore-oblique.png" />
+        {/* Orthographic render, -12° yaw and 35° tilt at the top surface. */}
+        <g transform="matrix(.978148 -.170311 .207912 .801252 2.29766 26.479)">
+          <SystemcoreDetails angled />
+        </g>
+      </svg>
+    )
   return (
     <svg
       className="controller-drawing"
-      viewBox={onInspect ? '0 0 480 245' : '32 16 428 210'}
-      role={onInspect ? 'group' : 'img'}
-      aria-label="Isometric study of the Systemcore controller with its CAN, Smart I/O and Ethernet interfaces"
+      viewBox="0 0 135.5 71.5"
+      role="group"
+      aria-label="Systemcore interface map"
     >
-      <defs>
-        <linearGradient id={pattern + '-plate'} x2=".75" y2="1">
-          <stop stopColor="#555c67" />
-          <stop offset=".28" stopColor="#373d45" />
-          <stop offset=".7" stopColor="#23272e" />
-          <stop offset="1" stopColor="#434851" />
-        </linearGradient>
-        <pattern id={pattern} width="16" height="16" patternUnits="userSpaceOnUse">
-          <path d="M16 0H0V16" fill="none" stroke="#b9c6b7" strokeOpacity=".13" strokeWidth=".7" />
-        </pattern>
-      </defs>
-      <rect width="480" height="245" fill={`url(#${pattern})`} />
-      <g stroke="#828c9b" strokeWidth=".6" strokeDasharray="3 4" fill="none">
-        <path d="M56 123l319 88M138 59l301 83M58 153 190 43M302 218l131-109" />
+      <image width="135.5" height="71.5" href="/assets/systemcore-face.png" />
+      <g aria-hidden="true">
+        <SystemcoreDetails />
       </g>
-      <g>
-        {[0, 3, 6].map((z) => (
-          <Solid key={z} x={0} y={0} w={231} d={118} z={z} h={3} edge="#7e8794" />
-        ))}
-        <Solid x={1} y={1} w={229} d={116} z={9} h={12} />
-        <Solid x={3} y={3} w={225} d={112} z={21} h={3} fill={`url(#${pattern}-plate)`} />
-        {[
-          [8, 9],
-          [222, 9],
-          [8, 108],
-          [222, 108],
-        ].map(([x, y]) => {
-          const [a, b] = project([x, y, 24])
-          return (
-            <g key={x + ':' + y} transform={`translate(${a} ${b}) rotate(15)`}>
-              <ellipse rx="4.4" ry="2.7" fill="#777f89" stroke="#e1e5ea" strokeWidth=".95" />
-              <ellipse rx="2" ry="1.2" fill="#08090b" />
-            </g>
-          )
-        })}
-        <Port {...bridge} />
-        <Port x={39} y={95} w={15} d={7} h={4} />
-        {can.map((socket, i) => (
-          <g key={i}>
-            <Port {...socket} />
-            <TopText x={87 + i * 24} y={84} size={5}>
-              {i}
-            </TopText>
-          </g>
-        ))}
-        <TopText x={13} y={82} size={4}>
-          BRIDGE
-        </TopText>
-        <TopText x={40} y={82} size={4}>
-          LINK
-        </TopText>
-        <TopText x={124} y={77} size={5}>
-          CAN BUS
-        </TopText>
-        <Solid {...compute} z={24} fill="#0a0c0f" />
-        <Solid x={32} y={49} w={39} d={20} z={26} h={0} fill="#191d24" edge="#596270" />
-        {Array.from({ length: 11 }, (_, i) => (
-          <Solid
-            key={i}
-            x={34 + i * 3.25}
-            y={50}
-            w={1.9}
-            d={18}
-            z={26}
-            h={0}
-            fill="#393e46"
-            edge="#5f6977"
-          />
-        ))}
-        {[50, 56, 62].map((y) => {
-          const [a, b] = project([19, y, 25])
-          return <ellipse key={y} cx={a} cy={b} rx="2.1" ry="1.3" fill="#d2d8e1" />
-        })}
-        <TopText x={86} y={67} size={6}>
-          LIMELIGHT
-        </TopText>
-        <TopText x={85} y={54} size={12} fill="#f5f6fc">
-          SYSTEMCORE
-        </TopText>
-        {smart.map((socket) => (
-          <Port key={socket.x} {...socket} />
-        ))}
-        <TopText x={33} y={32} size={4.5}>
-          SMART I/O
-        </TopText>
-        {usb.map((socket) => (
-          <Port key={socket.x} {...socket} />
-        ))}
-        <TopText x={123} y={38} size={5}>
-          USB
-        </TopText>
-        {fourPin.map((socket) => (
-          <Port key={socket.x} {...socket} />
-        ))}
-        <Port {...ethernet} />
-        {Array.from({ length: 16 }, (_, i) => {
-          const [a, b] = project([12 + i * 13, 0, 15])
-          return <path key={i} d={`M${a} ${b}l0 4`} stroke="#8b94a1" strokeWidth=".7" />
-        })}
-      </g>
-      <g stroke="#ec5157" strokeWidth="1" fill="none">
-        <path d="M295 88l36-43h56M154 105l-41 69H48M350 124l42 46h56" />
-        {[
-          [295, 88],
-          [154, 105],
-          [350, 124],
-        ].map(([x, y]) => (
-          <g key={x}>
-            <circle cx={x} cy={y} r="5.2" fill="#ed394144" />
-            <circle cx={x} cy={y} r="2.4" fill="#ff4d54" stroke="#ffdedf" strokeWidth=".6" />
-          </g>
-        ))}
-      </g>
-      <g
-        className="controller-callouts"
-        fontSize="10"
-        letterSpacing=".55"
-        fontFamily="monospace"
-        fill={onInspect ? '#e3e7ef' : 'var(--text)'}
-      >
-        <text x="331" y="39">
-          CAN BUS
-        </text>
-        <text x="48" y="188">
-          SMART I/O
-        </text>
-        <text x="448" y="184" textAnchor="end">
-          ETHERNET
-        </text>
-      </g>
-      {onInspect &&
-        regions.map(({ label, sockets }, index) => (
-          <g
-            key={label}
-            fill="transparent"
-            className="port-hotspot"
-            stroke={selected === index ? '#f86568' : 'transparent'}
-            strokeDasharray="3 2"
-            tabIndex={0}
-            role="button"
-            aria-label={'Inspect ' + label}
-            aria-pressed={selected === index}
-            onClick={() => onInspect(index)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onInspect(index)
-              }
-            }}
-          >
-            <title>{label}</title>
-            {sockets.map((socket) => (
-              <polygon key={socket.x} points={silhouette(socket)} />
-            ))}
-          </g>
-        ))}
+      {(Object.keys(targets) as InterfaceName[]).map((label) => (
+        <g
+          key={label}
+          className="port-hotspot"
+          role="button"
+          tabIndex={0}
+          aria-label={'Inspect ' + label}
+          aria-pressed={label === selected}
+          onClick={() => onInspect(label)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              onInspect(label)
+            }
+          }}
+        >
+          {targets[label].map(([x, y, width, height]) => (
+            <rect key={x} x={x} y={y} width={width} height={height} rx="1" />
+          ))}
+        </g>
+      ))}
     </svg>
   )
 }

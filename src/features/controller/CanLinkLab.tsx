@@ -438,8 +438,7 @@ export default function CanLinkLab() {
         </div>
         <h1>CAN timing and fault counters</h1>
         <p className="subtitle">
-          Plan Classical CAN and CAN FD traffic on separate wire buses. Follow what happens to one node
-          as errors accumulate.
+          Compare Classical CAN and CAN FD on separate buses and track errors at a single node
         </p>
       </header>
       <div className="panel can-link-intro">

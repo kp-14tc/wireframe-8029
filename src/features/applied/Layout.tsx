@@ -171,7 +171,8 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
               <g transform={`translate(${x} ${y})`}>
                 <Mk5iPlate angle={angle} />
               </g>
-              <text x={x + 5} y={y + 12} fontSize="9" fill="#dcddd9">
+              <rect x={x + 2} y={y + 1} width="103" height="14" fill="#111416" />
+              <text x={x + 5} y={y + 12} fontSize="9" fill="#f4f5f6">
                 {c ? corners[c].name + ' · ' : ''}MK5i
               </text>
             </g>
@@ -191,7 +192,7 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
           ))}
         {project.devices.map((d) => {
           const p = board.placements[d.id],
-            b = bounds(d, p)
+            b = bounds(d, p, project.architecture)
           return (
             <g
               key={d.id}
@@ -308,8 +309,8 @@ export default function Layout({ capstone = false }: { capstone?: boolean }) {
               className="btn"
               onClick={() => {
                 const angle = nextTurn(point.angle),
-                  before = bounds(dev, point),
-                  after = bounds(dev, { ...point, angle })
+                  before = bounds(dev, point, project.architecture),
+                  after = bounds(dev, { ...point, angle }, project.architecture)
                 update({
                   ...board,
                   placements: {

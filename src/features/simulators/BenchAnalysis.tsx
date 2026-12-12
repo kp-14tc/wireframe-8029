@@ -1,3 +1,4 @@
+import { axisStyle, tipStyle, lineColor, compareColor } from './chartTheme'
 import { useMemo, useState } from 'react'
 import { Activity, BatteryCharging, Cable, Gauge, Network } from 'lucide-react'
 import { Link } from 'react-router'
@@ -21,16 +22,6 @@ import { appendWire, breakerTripEstimate, fixed } from './benchModel'
 import { NumericField } from './WorkbenchPanels'
 
 type Update = (update: (project: Project) => Project) => void
-const axisStyle = { fill: '#a1afb6', fontSize: 11 }
-const tipStyle = {
-  backgroundColor: '#141b1e',
-  border: '1px solid #3f4e55',
-  borderRadius: 8,
-  color: '#eef6f7',
-}
-const lineColor = '#64dfff'
-const compareColor = '#f3cb79'
-
 function ToolHeading({ title, Icon }: { title: string; Icon: typeof Activity }) {
   return (
     <div className="sim-panel-heading">
@@ -237,7 +228,7 @@ export function PowerAnalysis({
                 margin={{ top: 12, right: 14, bottom: 8, left: -9 }}
                 aria-label="Battery and device voltage against relative mechanism demand"
               >
-                <CartesianGrid stroke="#324046" strokeDasharray="4 5" />
+                <CartesianGrid stroke="var(--line)" strokeDasharray="4 5" />
                 <XAxis dataKey="demand" unit="%" tick={axisStyle} name="Load demand" />
                 <YAxis unit=" V" tick={axisStyle} />
                 <Tooltip contentStyle={tipStyle} />
@@ -256,7 +247,8 @@ export function PowerAnalysis({
                     type="linear"
                     dataKey="device"
                     name={endpoint.name}
-                    stroke="#68e2ab"
+                    stroke="var(--sim-green)"
+                    strokeDasharray="3 3"
                     strokeWidth={2}
                     dot={false}
                     isAnimationActive={false}
@@ -612,7 +604,7 @@ export function LogAnalysis({
               margin={{ top: 18, right: 16, bottom: 8, left: 2 }}
               aria-label={`${selected.label} by time`}
             >
-              <CartesianGrid stroke="#324046" strokeDasharray="4 5" />
+              <CartesianGrid stroke="var(--line)" strokeDasharray="4 5" />
               <XAxis
                 dataKey="time"
                 unit=" s"
@@ -655,11 +647,11 @@ export function LogAnalysis({
                   <ReferenceLine
                     key={event}
                     x={event}
-                    stroke={event === 8 && fault ? '#fb7979' : '#597078'}
+                    stroke={event === 8 && fault ? 'var(--sim-alert)' : 'var(--muted)'}
                     strokeDasharray="4 5"
                   />
                 ))}
-              <ReferenceLine x={cursor} stroke="#a6ecfe" />
+              <ReferenceLine x={cursor} stroke="var(--text)" />
             </LineChart>
           </ResponsiveContainer>
         </div>

@@ -9,14 +9,14 @@
 .can-link-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
   align-items: start;
-  margin: 14px 0;
+  margin: 16px 0;
 }
 .can-link-intro,
 .can-link-card {
   min-width: 0;
-  padding: clamp(15px, 2vw, 23px);
+  padding: min(24px, var(--gutter));
 }
 .can-link-intro,
 .can-link-card-head,
@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .can-link-intro p {
   max-width: 69ch;
@@ -35,16 +35,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  letter-spacing: -0.4px;
   font-size: 19px;
 }
 .can-link-card h3 {
   font-size: 16px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .can-link-card h2 svg,
 .can-link-card h3 svg {
-  color: var(--accentText);
+  color: var(--muted);
 }
 .can-link-demand {
   display: grid;
@@ -67,7 +66,7 @@
 .can-link-meter {
   height: 5px;
   background: var(--line);
-  margin: 10px 0 14px;
+  margin: 12px 0 16px;
 }
 .can-link-meter i {
   background: var(--can-lo);
@@ -80,7 +79,7 @@
 .can-link-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 11px;
+  gap: 8px 12px;
 }
 .can-link-fields label,
 .can-link-offset label {
@@ -94,10 +93,10 @@
 .can-link-fields select {
   width: 100%;
   min-width: 0;
-  min-height: 35px;
+  min-height: 36px;
   border: 1px solid var(--line);
-  border-radius: 2px;
-  padding: 5px 7px;
+  border-radius: var(--radius);
+  padding: 4px 8px;
   background: var(--bg);
   color: var(--text);
 }
@@ -123,11 +122,11 @@
 .can-link-stream {
   min-width: 0;
   border: 1px solid var(--line);
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 .can-link-stream legend {
-  padding: 0 5px;
-  font: 11px var(--mono);
+  padding: 0 4px;
+  font: 12px var(--mono);
   color: var(--muted);
 }
 .can-link-stream-end {
@@ -145,13 +144,13 @@
   margin: 8px 0;
 }
 .can-link-issues {
-  padding-left: 18px;
+  padding-left: 20px;
   list-style: disc;
 }
 .can-link-errors {
   border-top: 1px solid var(--line);
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
 }
 .can-link-readings {
   display: grid;
@@ -167,7 +166,7 @@
 }
 .can-link-readings dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .can-link-readings dd {
   font: 13px var(--mono);
@@ -178,14 +177,14 @@
   overflow: auto;
   list-style: none;
   display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
+  gap: 8px;
+  margin: 12px 0 0;
   padding: 0;
 }
 .can-link-event-log li {
   display: grid;
   background: var(--bg);
-  padding: 7px;
+  padding: 8px;
   font-size: 12px;
 }
 .can-link-event-log small {
@@ -196,7 +195,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   align-items: center;
-  gap: 15px;
+  gap: 16px;
 }
 .can-link-offset .can-link-readings {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -238,7 +237,7 @@
   fill: var(--can-lo);
 }
 .can-link-references {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .can-link-references summary {
   cursor: pointer;
@@ -269,14 +268,14 @@
 .can-link-sources {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   margin-top: 12px;
 }
 .can-link-sources a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accentText);
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;
   font-size: 12px;
@@ -304,9 +303,9 @@
     clip-path: inset(50%);
   }
   .can-link-matrix tbody tr {
-    padding: 9px;
+    padding: 8px;
     border: 1px solid var(--line);
-    margin-bottom: 7px;
+    margin-bottom: 8px;
   }
   .can-link-matrix :is(th, td) {
     display: block;

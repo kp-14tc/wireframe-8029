@@ -1,5 +1,37 @@
 import { expect, test } from '@playwright/test'
 
+test('workbench side panels fill the canvas row while long lists scroll independently', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/simulators/wiring?view=realistic')
+  const grid = page.locator('.sim-workbench-grid')
+  const library = grid.locator('.sim-library')
+  await expect(library).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const panelHeights = () =>
+    grid
+      .locator('.sim-side')
+      .evaluateAll((panels) =>
+        panels.map((panel) => panel.clientHeight - panel.parentElement!.clientHeight),
+      )
+  await expect.poll(panelHeights).toEqual([0, 0])
+  const height = await grid.evaluate((el) => el.clientHeight)
+  await library.locator('summary').click()
+  await library.locator('details button').last().scrollIntoViewIfNeeded()
+  expect(await library.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  expect(await grid.evaluate((el) => el.clientHeight)).toBe(height)
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await expect.poll(panelHeights).toEqual([0, 0])
+  await page.getByRole('button', { name: 'Expand canvas' }).click()
+  await expect(library).toBeVisible()
+  await page.getByRole('button', { name: 'Restore layout' }).click()
+  await expect.poll(panelHeights).toEqual([0, 0])
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(library).toBeVisible()
+  expect(await library.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(284)
+})
+
 test('saves and reloads a wiring project, exports it and reverses an edit', async ({ page }) => {
   await page.goto('/simulators/wiring')
   await expect(page.getByRole('heading', { name: 'Wiring workbench' })).toBeVisible()

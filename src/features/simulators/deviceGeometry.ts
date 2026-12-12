@@ -1,9 +1,9 @@
 import { mountSlot, mountingCenter, moduleFacing, mk5iScale } from '../../hardware/mk5iLayout'
-import { deviceAngle, turnedPoint, nextTurn, turnedSize } from '../../hardware/orientation'
+import { deviceAngle, turnedPoint, turnedSide, nextTurn, turnedSize } from '../../hardware/orientation'
 import type { Architecture, Device, QuarterTurn } from '../../types/contracts'
 import { diagramTerminals, type BenchDevice } from './benchModel'
 import { faceHeight, faceWidth, faceWindow, hardwarePorts, orientPort } from './hardwarePorts'
-import { labelStrip } from './wireRouting'
+import { labelStrip, type Contact, type Point } from './wireRouting'
 
 export const schematicWidth = 182
 export const schematicHeight = (pins: number) => 54 + 24 * Math.ceil(pins / 2)
@@ -109,4 +109,68 @@ export function rotateModule(devices: BenchDevice[], group: string) {
       rotated: undefined,
     }
   })
+}
+
+// Draw wires from the same terminal centres as the handles. This also allows
+// planning the complete board before React Flow has measured its first node.
+export function wiringBoard(
+  devices: BenchDevice[],
+  architecture: Architecture,
+  realistic: boolean,
+  moving: Record<string, Point> = {},
+) {
+  const modules = workspaceModules(devices)
+  const contacts = new Map<string, Contact>()
+  const boxes = devices.map((device) => {
+    const angle = deviceAngle(device)
+    const origin = device.mk5i
+      ? mountedPosition(device, modules.get(device.mk5i.id)!, architecture, realistic)
+      : device
+    const drag = moving[device.id]
+    const left = origin.x + (drag ? drag.x - device.x : 0)
+    const top = origin.y + (drag ? drag.y - device.y : 0)
+    const pins = diagramTerminals(device, architecture)
+    if (realistic) {
+      const face = portraitGeometry(device, architecture)
+      const crop = faceWindow(device.kind, angle, !!device.mk5i)
+      const scale = face.width / crop.width
+      const ports = hardwarePorts(device.kind, architecture)
+      for (const pin of pins) {
+        const p = orientPort(
+          ports[pin.id],
+          faceHeight(device.kind),
+          angle,
+          device.mk5i?.role === 'encoder',
+        )
+        contacts.set(device.id + ':' + pin.id, {
+          device: device.id,
+          x: left + (p.x - crop.x) * scale,
+          y: top + face.offset + (p.y - crop.y) * scale,
+          side: p.side,
+        })
+      }
+      return {
+        id: device.id,
+        left,
+        top,
+        right: left + face.width,
+        bottom: top + face.height + labelStrip,
+        labelSide: face.labelSide,
+      }
+    }
+    const height = schematicHeight(pins.length)
+    const size = turnedSize(schematicWidth, height, angle)
+    for (const [i, pin] of pins.entries()) {
+      const base = schematicPin(i)
+      const p = turnedPoint(base.x, base.y, schematicWidth, height, angle)
+      contacts.set(device.id + ':' + pin.id, {
+        device: device.id,
+        x: left + p.x,
+        y: top + p.y,
+        side: turnedSide(base.side, angle),
+      })
+    }
+    return { id: device.id, left, top, right: left + size.width, bottom: top + size.height }
+  })
+  return { boxes, contacts, modules }
 }

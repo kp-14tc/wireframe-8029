@@ -8,11 +8,10 @@ import {
   ChevronRight,
   Compass,
   FlaskConical,
-  Flag,
   LayoutDashboard,
   LibraryBig,
   Menu,
-  PanelLeft,
+  PanelTop,
   Settings2,
   Sun,
   Moon,
@@ -75,28 +74,33 @@ const navigation = [
 ]
 function Settings({ theme, change }: { theme: string; change: (theme: string) => void }) {
   return (
-    <section className="page">
+    <section className="page settings">
       <h1>Settings</h1>
-      <p className="subtitle">Choose how the training workspace appears on this device.</p>
-      <div className="settings-panel panel">
-        <h2>Appearance</h2>
-        <div className="filter-row">
-          {['dark', 'light'].map((t) => (
-            <button key={t} aria-pressed={t === theme} onClick={() => change(t)}>
-              {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />} {t === 'dark' ? 'Dark' : 'Light'}
-            </button>
-          ))}
-        </div>
-        <hr />
-        <h2>Local workspace</h2>
-        <p>
-          Lesson results, practice history and saved projects are stored in this browser profile. Use the
-          wiring workbench to export a project and the progress page to review your learning record.
-        </p>
-        <Link className="btn" to="/progress">
-          View my progress <ChevronRight size={16} />
-        </Link>
-        <OfflinePanel />
+      <p className="subtitle">Choose a theme and manage offline training</p>
+      <div className="settings-panel">
+        <section>
+          <h2>Appearance</h2>
+          <div className="filter-row">
+            {['dark', 'light'].map((t) => (
+              <button key={t} aria-pressed={t === theme} onClick={() => change(t)}>
+                {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />} {t === 'dark' ? 'Dark' : 'Light'}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section>
+          <h2>Local workspace</h2>
+          <p>
+            This browser stores your lessons, practice results and projects. Export projects from the
+            wiring workbench and download your training record from My progress.
+          </p>
+          <Link className="btn" to="/progress">
+            View my progress <ChevronRight size={16} />
+          </Link>
+        </section>
+        <section>
+          <OfflinePanel />
+        </section>
       </div>
     </section>
   )
@@ -129,14 +133,14 @@ export default function App() {
   }, [locationKey, welcomeEntry, tour])
   // The circuit tabs share one project and undo history.
   const boundaryKey = /^\/simulators\/(wiring|power|can|meter|logs)\/?$/.test(pathname)
-    ? 'circuit' + search
+    ? 'circuit:' + (new URLSearchParams(search).get('project') ?? 'general')
     : pathname
   const [theme, setTheme] = useState(() =>
     readStored<string>('theme', 'dark') === 'light' ? 'light' : 'dark',
   )
   const [open, setOpen] = useState(false)
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 840px)').matches)
-  const navRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const q = window.matchMedia('(max-width: 840px)')
@@ -217,186 +221,200 @@ export default function App() {
       {open && (
         <button aria-label="Close navigation" className="nav-scrim" onClick={() => setOpen(false)} />
       )}
-      <aside ref={navRef} className="sidebar" inert={narrow && !open} id="workspace-navigation">
-        {open && (
-          <button className="drawer-close" aria-label="Close menu" onClick={() => setOpen(false)}>
-            <X size={16} />
-          </button>
-        )}
-        <Link
-          className="brand"
-          aria-label={collapsed && !narrow ? 'Wireframe 8029 Electrical Systems home' : undefined}
-          to="/"
-          onClick={() => setOpen(false)}
-        >
-          <img
-            src={
-              theme === 'light' ? '/assets/wf-8029-light-theme.png' : '/assets/wf-8029-transparent.png'
-            }
-            alt=""
-          />
-          <span>
-            Wireframe <b>8029</b>
-            <small>ELECTRICAL SYSTEMS</small>
-          </span>
-        </Link>
-        <nav aria-label="Main navigation">
-          {navigation.map((group) => (
-            <div className="nav-group" key={group.label}>
-              <div className="nav-label">{group.label}</div>
-              {group.links.map((n) => (
-                <NavLink
-                  end={n.path === '/'}
-                  key={n.path}
-                  to={n.path}
-                  title={n.title}
-                  onClick={() => setOpen(false)}
-                  className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-                >
-                  <n.icon size={17} />
-                  <span>{n.title}</span>
-                </NavLink>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div ref={navRef} className="sidebar" inert={narrow && !open} id="workspace-navigation">
+            {open && (
+              <button className="drawer-close" aria-label="Close menu" onClick={() => setOpen(false)}>
+                <X size={16} />
+              </button>
+            )}
+            <Link className="brand" title="Wireframe 8029 home" to="/" onClick={() => setOpen(false)}>
+              <img
+                src={
+                  theme === 'light'
+                    ? '/assets/wf-8029-light-theme.png'
+                    : '/assets/wf-8029-transparent.png'
+                }
+                alt=""
+              />
+              <span>
+                Wireframe <b>8029</b>
+                <small>FRC · 2027 season</small>
+              </span>
+            </Link>
+            <nav aria-label="Main navigation">
+              {navigation.map((group) => (
+                <div className="nav-group" key={group.label}>
+                  <div className="nav-label">{group.label}</div>
+                  {group.links.map((n) => (
+                    <NavLink
+                      end={n.path === '/'}
+                      key={n.path}
+                      to={n.path}
+                      title={n.title}
+                      aria-label={n.title}
+                      onClick={() => setOpen(false)}
+                      className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+                    >
+                      <n.icon size={17} />
+                      <span>
+                        {narrow
+                          ? n.title
+                          : n.title
+                              .replace(' lab', '')
+                              .replace(' library', '')
+                              .replace('My progress', 'Progress')}
+                      </span>
+                    </NavLink>
+                  ))}
+                </div>
               ))}
+            </nav>
+            <div className="team-sign">
+              <img src="/assets/team-mark.png" alt="" />
+              <div>
+                Steel Bronco Robotics<small>FRC Team 8029</small>
+              </div>
             </div>
-          ))}
-        </nav>
-        <div className="team-sign">
-          <img src="/assets/team-mark.png" alt="" />
-          <div>
-            Steel Bronco Robotics<small>FRC TEAM 8029</small>
+          </div>
+          <div className="topbar">
+            <button
+              ref={menuRef}
+              aria-controls="workspace-navigation"
+              aria-expanded={narrow ? open : !collapsed}
+              className="menu-button"
+              aria-label="Toggle navigation"
+              onClick={toggle}
+            >
+              {open ? (
+                <X />
+              ) : (
+                <>
+                  <Menu className="mobile-icon" />
+                  <PanelTop className="desktop-icon" />
+                </>
+              )}
+            </button>
+            {narrow && (
+              <Link to="/" className="mobile-brand" aria-label="Wireframe 8029 home">
+                <img
+                  alt=""
+                  src={
+                    theme === 'light'
+                      ? '/assets/wf-8029-light-theme.png'
+                      : '/assets/wf-8029-transparent.png'
+                  }
+                />
+                <span>Wireframe 8029</span>
+              </Link>
+            )}
+            {home && welcome ? (
+              <FirstVisitGuide
+                onStart={() => startTour('site')}
+                onDismiss={() => setWelcomeEntry(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="walkthrough-launch"
+                aria-haspopup="dialog"
+                onClick={() => startTour('page')}
+              >
+                <Compass size={16} aria-hidden /> Walkthrough
+              </button>
+            )}
+            <button
+              className="theme-toggle"
+              aria-label={`Switch to ${nextTheme} theme`}
+              title={`Switch to ${nextTheme} theme`}
+              onClick={() => change(nextTheme)}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
           </div>
         </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <button
-            ref={menuRef}
-            aria-controls="workspace-navigation"
-            aria-expanded={narrow ? open : !collapsed}
-            className="menu-button"
-            aria-label="Toggle navigation"
-            onClick={toggle}
-          >
-            {open ? (
-              <X />
-            ) : (
-              <>
-                <Menu className="mobile-icon" />
-                <PanelLeft className="desktop-icon" />
-              </>
-            )}
-          </button>
-          {home ? (
-            <h1 className="breadcrumbs">Workspace overview</h1>
-          ) : (
-            <div className="breadcrumbs">
-              <Link to="/" aria-label="Workspace overview">
-                Workspace
-              </Link>
-              <ChevronRight />
-              {toolTitle ? (
-                <Link to="/simulators">Simulator directory</Link>
-              ) : (
-                <span>{current?.title ?? 'Page'}</span>
-              )}
-            </div>
-          )}
-          <div className="season">
-            <Flag size={14} aria-hidden /> 2027 season
+      </header>
+      <main id="main" tabIndex={-1}>
+        {home && <h1 className="learning-sr">Workspace overview</h1>}
+        {bench && (
+          <div className="tool-context">
+            <Link to="/simulators">
+              <ChevronRight /> Simulator directory
+            </Link>
+            <span>{bench.group}</span>
           </div>
-          {home && welcome ? (
-            <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
-          ) : (
-            <button
-              type="button"
-              className="walkthrough-launch"
-              aria-haspopup="dialog"
-              onClick={() => startTour('page')}
-            >
-              <Compass size={16} aria-hidden /> Walkthrough
-            </button>
-          )}
-          <button
-            className="theme-toggle"
-            aria-label={`Switch to ${nextTheme} theme`}
-            title={`Switch to ${nextTheme} theme`}
-            onClick={() => change(nextTheme)}
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        </header>
-        <main id="main" tabIndex={-1}>
-          {!home && welcome && (
-            <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
-          )}
-          {tour?.entry === locationKey && (
-            <Walkthrough
-              name={
-                siteTour
-                  ? 'Site walkthrough'
-                  : (bench?.title ?? (troubleshooting ? 'Troubleshooting lab' : 'Simulator directory'))
-              }
-              steps={siteTour ? siteSteps : pageSteps}
-              onClose={() => setTour(null)}
-            />
-          )}
-          {limited && (
-            <p role="status" className="storage-notice">
-              Browser storage is unavailable. Changes last for this session.
-            </p>
-          )}
-          <WorkspaceBoundary key={boundaryKey} route={pathname + search}>
-            <Routes>
-              <Route path="/" element={<Overview />} />
-              <Route path="/learn" element={<LearnPage />} />
-              <Route path="/learn/:lessonId" element={<LearnPage />} />
-              <Route path="/practice" element={<PracticePage />} />
-              <Route path="/progress" element={<ProgressPage />} />
-              <Route
-                path="/reference"
-                element={
-                  <>
-                    <ReferencePage />
-                    <div className="notes-block">
-                      <Link className="btn" to="/reference/rules">
-                        Review season rules against your wiring draft →
-                      </Link>{' '}
-                      <Link className="btn" to="/reference/equations">
-                        Electrical calculations →
-                      </Link>
-                    </div>
-                  </>
-                }
-              />
-              <Route path="/reference/equations" element={<FormulaSheet />} />
-              <Route path="/reference/rules" element={<RuleReview />} />
-              <Route path="/simulators" element={<SimulatorDirectory />} />
-              {['hardware', 'migration', 'layout', 'capstone'].map((slug) => (
-                <Route key={slug} path={'/simulators/' + slug} element={<Applied tool={slug} />} />
-              ))}
-              <Route path="/simulators/network" element={<NetworkLab />} />
-              <Route path="/simulators/can-link" element={<CanLinkLab />} />
-              <Route path="/simulators/configuration" element={<ControllerSetup />} />
-              <Route path="/simulators/:tool" element={<Simulator />} />
-              <Route path="/troubleshooting" element={<Troubleshooting />} />
-              <Route path="/settings" element={<Settings theme={theme} change={change} />} />
-              <Route
-                path="*"
-                element={
-                  <section className="page">
-                    <SquareTerminal />
-                    <h1>Page unavailable</h1>
-                    <Link className="btn" to="/">
-                      Return to overview
+        )}
+        {!home && welcome && (
+          <FirstVisitGuide onStart={() => startTour('site')} onDismiss={() => setWelcomeEntry(null)} />
+        )}
+        {tour?.entry === locationKey && (
+          <Walkthrough
+            name={
+              siteTour
+                ? 'Site walkthrough'
+                : (bench?.title ?? (troubleshooting ? 'Troubleshooting lab' : 'Simulator directory'))
+            }
+            steps={siteTour ? siteSteps : pageSteps}
+            onClose={() => setTour(null)}
+          />
+        )}
+        {limited && (
+          <p role="status" className="storage-notice">
+            Browser storage is unavailable. Changes last for this session.
+          </p>
+        )}
+        <WorkspaceBoundary key={boundaryKey} route={pathname + search}>
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/learn" element={<LearnPage />} />
+            <Route path="/learn/:lessonId" element={<LearnPage />} />
+            <Route path="/practice" element={<PracticePage />} />
+            <Route path="/progress" element={<ProgressPage />} />
+            <Route
+              path="/reference"
+              element={
+                <>
+                  <ReferencePage />
+                  <div className="notes-block">
+                    <Link className="btn" to="/reference/rules">
+                      Review season rules →
+                    </Link>{' '}
+                    <Link className="btn" to="/reference/equations">
+                      Electrical calculations →
                     </Link>
-                  </section>
-                }
-              />
-            </Routes>
-            {pathname === '/progress' && <SavedNotes />}
-          </WorkspaceBoundary>
-        </main>
-      </div>
+                  </div>
+                </>
+              }
+            />
+            <Route path="/reference/equations" element={<FormulaSheet />} />
+            <Route path="/reference/rules" element={<RuleReview />} />
+            <Route path="/simulators" element={<SimulatorDirectory />} />
+            {['hardware', 'migration', 'layout', 'capstone'].map((slug) => (
+              <Route key={slug} path={'/simulators/' + slug} element={<Applied tool={slug} />} />
+            ))}
+            <Route path="/simulators/network" element={<NetworkLab />} />
+            <Route path="/simulators/can-link" element={<CanLinkLab />} />
+            <Route path="/simulators/configuration" element={<ControllerSetup />} />
+            <Route path="/simulators/:tool" element={<Simulator />} />
+            <Route path="/troubleshooting" element={<Troubleshooting />} />
+            <Route path="/settings" element={<Settings theme={theme} change={change} />} />
+            <Route
+              path="*"
+              element={
+                <section className="page">
+                  <SquareTerminal />
+                  <h1>Page unavailable</h1>
+                  <Link className="btn" to="/">
+                    Return to overview
+                  </Link>
+                </section>
+              }
+            />
+          </Routes>
+          {pathname === '/progress' && <SavedNotes />}
+        </WorkspaceBoundary>
+      </main>
     </div>
   )
 }

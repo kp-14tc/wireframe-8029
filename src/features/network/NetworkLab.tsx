@@ -500,9 +500,7 @@ export default function NetworkLab() {
     <section className="page net-page">
       <header className="net-hero">
         <h1>Ethernet and vision diagnostics</h1>
-        <p>
-          Trace DC availability, wired links, IPv4 reachability, and vision data from the robot network.
-        </p>
+        <p className="subtitle">Check DC power, Ethernet links, IPv4 reachability and vision data</p>
       </header>
       <div className="panel net-toolbar">
         <label className="net-field">

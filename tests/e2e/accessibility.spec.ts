@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 for (const [name, route] of [
   ['overview', '/'],
+  ['Systemcore inspector', '/simulators/hardware'],
   ['resource library', '/reference?type=videos'],
   ['practical lesson', '/learn/harness-inspection'],
   ['lesson', '/learn/systemcore-robot-architecture'],

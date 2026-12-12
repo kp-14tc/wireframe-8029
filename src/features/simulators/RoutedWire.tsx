@@ -15,6 +15,8 @@ export type WireEdge = Edge<
     boxes: BoardBox[]
     pins: RoutePin[]
     obstacles: BoardBox[]
+    geometry: ReturnType<typeof routeWire>
+    active: boolean
     realistic: boolean
     onRoute: (id: string, pins: RoutePin[]) => void
   },
@@ -54,20 +56,7 @@ function movedGrip(grip: Grip, pins: RoutePin[], delta: Point, displayed: Point[
   return next.length <= maxRoutePins ? next : pins
 }
 
-export function RoutedWire({
-  id,
-  source,
-  target,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  sourcePosition,
-  targetPosition,
-  style,
-  selected,
-  data,
-}: EdgeProps<WireEdge>) {
+export function RoutedWire({ id, style, selected, data }: EdgeProps<WireEdge>) {
   const { screenToFlowPosition } = useReactFlow()
   const [preview, setPreview] = useState<RoutePin[] | null>(null)
   const drag = useRef<{
@@ -80,18 +69,13 @@ export function RoutedWire({
   } | null>(null)
   const group = useRef<SVGGElement>(null)
   const pins = preview ?? data!.pins
-  const geometry = useMemo(
-    () =>
-      routeWire(
-        { device: source, x: sourceX, y: sourceY, side: sourcePosition },
-        { device: target, x: targetX, y: targetY, side: targetPosition },
-        data!.boxes,
-        pins,
-        data!.obstacles,
-      ),
-    [source, sourceX, sourceY, sourcePosition, target, targetX, targetY, targetPosition, data, pins],
-  )
-  const path = svgWirePath(geometry.points)
+  const geometry = useMemo(() => {
+    const { geometry, boxes, obstacles } = data!
+    if (!preview) return geometry
+    return routeWire(geometry.a, geometry.b, boxes, preview, obstacles)
+  }, [data, preview])
+  const path = svgWirePath(geometry.points, data!.realistic ? 6 : 0)
+  const wireWidth = Number(style?.strokeWidth ?? 2.5)
   function begin(e: PointerEvent, grip: Grip) {
     if (e.button !== 0) return
     e.stopPropagation()
@@ -145,6 +129,7 @@ export function RoutedWire({
   return (
     <g
       ref={group}
+      data-traced={data!.active || undefined}
       data-manual-crossing={pins.some((p: RoutePin) => p.through?.length) ? true : undefined}
       onDoubleClick={(e) => {
         if ((e.target as Element).closest('.sim-wire-grip') || pins.length >= maxRoutePins) return
@@ -169,15 +154,34 @@ export function RoutedWire({
       onPointerCancel={() => finish(false)}
       onLostPointerCapture={() => finish(false)}
     >
-      {data!.realistic && (
+      {data!.active && (
         <path
           d={path}
-          className="sim-wire-jacket"
-          strokeWidth={selected ? 6.8 : 5.2}
+          className={data!.realistic ? 'sim-wire-jacket' : 'sim-wire-gap'}
+          strokeWidth={wireWidth + (selected || !data!.realistic ? 4 : 1.8)}
+          style={{ stroke: selected ? '#e9f6f7' : undefined }}
           opacity={style?.opacity}
         />
       )}
       <BaseEdge id={id} path={path} style={style} interactionWidth={14} />
+      {data!.realistic && data!.active && (
+        <g fill="none" pointerEvents="none" opacity={style?.opacity} strokeLinecap="round">
+          <path
+            d={path}
+            stroke="#000"
+            strokeOpacity=".27"
+            strokeWidth={wireWidth * 0.32}
+            transform={`translate(${wireWidth * 0.24} ${wireWidth * 0.24})`}
+          />
+          <path
+            d={path}
+            stroke="#fff"
+            strokeOpacity=".36"
+            strokeWidth={wireWidth * 0.18}
+            transform={`translate(${-wireWidth * 0.19} ${-wireWidth * 0.19})`}
+          />
+        </g>
+      )}
       {selected && (
         <>
           {geometry.segments.map((s, i) => {

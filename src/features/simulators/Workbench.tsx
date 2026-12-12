@@ -1,6 +1,10 @@
+import { HardwareMaterials } from '../../hardware/HardwareMaterials'
 import { legacyPdpRobot } from '../../engine/legacyProject'
 import { useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import {
+  CircuitBoard,
+  Box,
   Check,
   ChevronDown,
   Download,
@@ -18,6 +22,7 @@ import type { Architecture, Project } from '../../types/contracts'
 import {
   appendWire,
   canConnect,
+  describeAddress,
   downloadProject,
   fixed,
   makeReferenceBench,
@@ -67,9 +72,20 @@ export function Workbench({
   const { project, update } = history
   const [selection, setSelection] = useState<BenchSelection>(null)
   const [filter, setFilter] = useState<ViewFilter>(initialFilter)
-  const [view, setView] = useState<ComponentView>(() =>
+  const traceWire = selection?.type === 'wire' && project.wires.find((w) => w.id === selection.id)
+  const traceName = traceWire
+    ? describeAddress(project, traceWire.a) + ' → ' + describeAddress(project, traceWire.b)
+    : selection?.type === 'device'
+      ? project.devices.find((d) => d.id === selection.id)?.name
+      : selection?.type === 'module'
+        ? 'SDS MK5i module'
+        : undefined
+  const [params, setParams] = useSearchParams()
+  const [preference, setPreference] = useState<ComponentView>(() =>
     readStored<unknown>('component-view', 'schematic') === 'realistic' ? 'realistic' : 'schematic',
   )
+  // A link can open the hardware view without overwriting a saved preference.
+  const view = params.get('view') === 'realistic' ? 'realistic' : preference
   const [wide, setWide] = useState(false)
   const [notice, setNotice] = useState('')
   const [snapshots, setSnapshots] = useState<Project[]>(() =>
@@ -82,6 +98,7 @@ export function Workbench({
   function load(next: Project, message: string) {
     update(() => next)
     setSelection(null)
+    setFilter(initialFilter)
     setNotice(message)
     updateCanvas()
   }
@@ -184,6 +201,11 @@ export function Workbench({
         removeSelection()
       }}
     >
+      {view === 'realistic' && (
+        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+          <HardwareMaterials />
+        </svg>
+      )}
       <div className="sim-toolbar">
         <div className="sim-toolbar-main">
           <label className={`sim-field sim-project-name ${isCase ? 'sim-case-title' : ''}`}>
@@ -310,6 +332,24 @@ export function Workbench({
                   >
                     <Download size={15} aria-hidden /> Export project JSON
                   </button>
+                  {project.wires.some((w) => w.route?.length) && (
+                    <button
+                      className="sim-list-item"
+                      onClick={() => {
+                        update((current) => ({
+                          ...current,
+                          wires: current.wires.map((w) =>
+                            w.route?.length ? { ...w, route: undefined } : w,
+                          ),
+                        }))
+                        setNotice('Automatic routing applied. Undo restores the saved bends.')
+                        setSelection(null)
+                        updateCanvas()
+                      }}
+                    >
+                      Auto-route all wires (clear bends)
+                    </button>
+                  )}
                   {savedProjectKey === 'workbench-saved' && (
                     <button
                       className="sim-list-item"
@@ -401,11 +441,24 @@ export function Workbench({
                   className="sim-view-button"
                   aria-pressed={view === mode}
                   onClick={() => {
-                    setView(mode)
+                    setPreference(mode)
+                    if (params.has('view')) {
+                      const next = new URLSearchParams(params)
+                      next.delete('view')
+                      setParams(next, { replace: true, preventScrollReset: true })
+                    }
                     writeStored('component-view', mode)
                   }}
                 >
-                  {mode === 'schematic' ? 'Schematic' : 'Realistic'}
+                  {mode === 'schematic' ? (
+                    <>
+                      <CircuitBoard aria-hidden /> Schematic
+                    </>
+                  ) : (
+                    <>
+                      <Box aria-hidden /> Realistic
+                    </>
+                  )}
                 </button>
               ))}
             </div>
@@ -470,16 +523,30 @@ export function Workbench({
               }))
             }}
           />
-          {view === 'realistic' && (
-            <small className="sim-portrait-note">
-              Double-click a component for a close-up. Hover over a contact for its name. Select a wire
-              to adjust its route.
-            </small>
-          )}
+          <div className="sim-portrait-note">
+            {traceName ? (
+              <>
+                <span aria-live="polite">Tracing · {traceName}</span>
+                <button className="sim-view-button" onClick={() => setSelection(null)}>
+                  Clear trace
+                </button>
+              </>
+            ) : (
+              <span>
+                Select a component or module to trace its wires. Select a wire to see both terminals.
+                Double-click a component to zoom in.
+              </span>
+            )}
+          </div>
           <div className="sim-legend" aria-label="Wire legend">
             {Object.entries(signalStyle).map(([signal, style]) => (
               <span key={signal}>
-                <i style={{ color: style.color, borderTopStyle: style.dash ? 'dashed' : 'solid' }}>
+                <i
+                  style={{
+                    color: style.color,
+                    borderTopStyle: view === 'schematic' && style.dash ? 'dashed' : 'solid',
+                  }}
+                >
                   {style.short}
                 </i>
                 {style.label}

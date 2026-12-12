@@ -6,6 +6,7 @@ import {
   mountingCenter,
 } from '../../hardware/mk5iLayout'
 import { deviceAngle, turnedSize, nextTurn } from '../../hardware/orientation'
+import { systemcoreFootprint } from '../../hardware/systemcoreLayout'
 import { z } from 'zod'
 import { hardwareProfiles } from '../../hardware/profiles'
 import type { DeviceKind, Device, Project, QuarterTurn, SwerveCorner } from '../../types/contracts'
@@ -38,12 +39,18 @@ const footprints: Record<DeviceKind, [number, number]> = {
   talon: [85, 60],
   terminator: [34, 18],
 }
-export function bounds(device: DeviceKind | Device, p: Placement) {
+export function bounds(
+  device: DeviceKind | Device,
+  p: Placement,
+  architecture: Project['architecture'] = 'systemcore',
+) {
   const kind = typeof device === 'string' ? device : device.kind
   const dims =
-    typeof device !== 'string' && device.mk5i && kind === 'talon'
-      ? [60, 60]
-      : (hardwareProfiles[kind].dimensionsMm ?? footprints[kind])
+    kind === 'controller' && architecture === 'systemcore'
+      ? systemcoreFootprint
+      : typeof device !== 'string' && device.mk5i && kind === 'talon'
+        ? [60, 60]
+        : (hardwareProfiles[kind].dimensionsMm ?? footprints[kind])
   const { width: w, height: h } = turnedSize(dims[0], dims[1], p.angle)
   return { x: p.x, y: p.y, w, h }
 }
@@ -57,7 +64,7 @@ export function moduleOutline(p: Project, board: Board, id: string) {
   const members = p.devices
     .filter((d) => d.mk5i?.id === id)
     .map((d) => {
-      const b = bounds(d, board.placements[d.id])
+      const b = bounds(d, board.placements[d.id], p.architecture)
       return { ...d, x: b.x + b.w / 2, y: b.y + b.h / 2 }
     })
   const anchor = members.find((d) => d.mk5i?.role === 'encoder') ?? members[0]
@@ -129,7 +136,7 @@ function chassisBoard(p: Project): Board {
   }
   for (const d of p.devices) {
     const angle = deviceAngle(d),
-      size = bounds(d, { x: 0, y: 0, angle })
+      size = bounds(d, { x: 0, y: 0, angle }, p.architecture)
     if (d.mk5i) {
       const { x, y, corner } = origins.get(d.mk5i.id)!
       const center = mk5iCenter(d.mk5i.role, corner)
@@ -170,7 +177,7 @@ export function analyzeBoard(p: Project, board: Board) {
   const boxes = p.devices.map((d) => ({
     id: d.id,
     name: d.name,
-    ...bounds(d, board.placements[d.id]),
+    ...bounds(d, board.placements[d.id], p.architecture),
   }))
   const findings: string[] = []
   for (let i = 0; i < boxes.length; i++) {

@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Link } from 'react-router'
 import { readStored, recordAttempt, useAttempts, writeStored } from '../../app/storage'
 import { hardwareSources } from '../../hardware/profiles'
+import { axisStyle, tipStyle, lineColor, compareColor } from './chartTheme'
 import { fixed } from './benchModel'
 import { NumericField } from './WorkbenchPanels'
 
@@ -222,7 +223,7 @@ export function MotorLab() {
                 setNotice('Training settings saved in this browser.')
               }}
             >
-              <Save size={15} aria-hidden /> Persist configuration
+              <Save size={15} aria-hidden /> Save configuration
             </button>
           </div>
           <p className="sim-muted">
@@ -245,7 +246,7 @@ export function MotorLab() {
           <h2>Operating point</h2>
         </div>
         <div className="sim-panel-content">
-          <div className="sim-readout-grid">
+          <div className="sim-readout-grid sim-motor-readings">
             <div>
               <span>Estimated shaft speed</span>
               <strong data-testid="shaft-speed">{fixed(point.speed, 0)} rpm</strong>
@@ -295,22 +296,17 @@ export function MotorLab() {
                 margin={{ top: 10, bottom: 8, left: 0, right: 10 }}
                 aria-label="12 volt speed, torque and current reference curves"
               >
-                <CartesianGrid stroke="#324046" strokeDasharray="4 5" />
-                <XAxis dataKey="rpm" unit=" rpm" tick={{ fill: '#a1afb6', fontSize: 11 }} />
-                <YAxis yAxisId="torque" unit=" N·m" tick={{ fill: '#a1afb6', fontSize: 11 }} />
-                <YAxis
-                  yAxisId="current"
-                  unit=" A"
-                  orientation="right"
-                  tick={{ fill: '#a1afb6', fontSize: 11 }}
-                />
-                <Tooltip contentStyle={{ backgroundColor: '#141b1e', border: '1px solid #3f4e55' }} />
+                <CartesianGrid stroke="var(--line)" strokeDasharray="4 5" />
+                <XAxis dataKey="rpm" unit=" rpm" tick={axisStyle} />
+                <YAxis yAxisId="torque" unit=" N·m" tick={axisStyle} />
+                <YAxis yAxisId="current" unit=" A" orientation="right" tick={axisStyle} />
+                <Tooltip contentStyle={tipStyle} />
                 <Line
                   yAxisId="torque"
                   type="linear"
                   dataKey="torque"
                   name="Torque (N·m)"
-                  stroke="#64dfff"
+                  stroke={lineColor}
                   dot={false}
                   strokeWidth={2}
                   isAnimationActive={false}
@@ -320,7 +316,7 @@ export function MotorLab() {
                   type="linear"
                   dataKey="current"
                   name="Winding current (A)"
-                  stroke="#f3cb79"
+                  stroke={compareColor}
                   dot={false}
                   strokeWidth={2}
                   strokeDasharray="6 4"

@@ -156,7 +156,7 @@ export function HardwareLibrary({
         <Search size={15} aria-hidden />
         <input
           type="search"
-          placeholder="Search…"
+          placeholder="Search"
           aria-label="Search hardware"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -775,6 +775,19 @@ export function Inspector({
             <span className="eyebrow">Swerve module</span>
             <strong>{corner ? corners[corner].name + ' · ' : ''}SDS MK5i</strong>
           </div>
+          {realistic && (
+            <figure className="sim-module-portrait">
+              <img
+                src="/assets/hardware/mk5i-assembly.webp"
+                width="1029"
+                height="938"
+                alt="MK5i with the wheel between the inverted motors and the encoder cover on top"
+              />
+              <figcaption>
+                Reference assembly. The canvas exposes the motor terminals for wiring.
+              </figcaption>
+            </figure>
+          )}
           {members.map((part) => (
             <button
               key={part.id}

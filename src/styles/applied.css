@@ -1,5 +1,5 @@
 .applied {
-  max-width: 1360px;
+  max-width: var(--max);
 }
 .applied-split {
   display: grid;
@@ -8,20 +8,19 @@
   margin: 16px 0;
 }
 .applied-panel {
-  padding: 22px;
+  padding: 24px;
   min-width: 0;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .applied-panel h2 {
-  font-size: 22px;
-  letter-spacing: -0.7px;
+  font-size: 20px;
   font-weight: 600;
   margin: 8px 0 12px;
 }
 .applied-panel h3 {
   font-size: 16px;
   font-weight: 600;
-  margin: 18px 0 8px;
+  margin: 20px 0 8px;
 }
 .applied-panel p,
 .model-note,
@@ -31,61 +30,125 @@
   font-size: 14px;
 }
 .applied-panel p {
-  margin: 8px 0 14px;
+  margin: 8px 0 16px;
 }
 .applied-panel ol {
   list-style: decimal;
-  padding-left: 22px;
+  padding-left: 24px;
 }
 .applied-panel li {
-  margin: 7px 0;
+  margin: 8px 0;
 }
 .applied-panel .eyebrow {
-  font-size: 10px;
-  color: var(--accentText);
+  font-size: 12px;
+  color: var(--muted);
 }
 .applied-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   gap: 8px;
 }
 .applied-options button {
   display: flex;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   background: var(--panel);
   border: var(--rule);
-  padding: 11px 13px;
-  border-radius: 3px;
+  padding: 12px;
+  border-radius: var(--radius);
 }
-.applied-options button[aria-pressed='true'] {
-  color: var(--accentText);
-  border-color: var(--accentText);
+
+.applied-split.inspector {
+  grid-template-columns: minmax(0, 1.6fr) minmax(335px, 1fr);
+  gap: var(--gutter);
+  align-items: start;
 }
-.hardware-study {
-  background: #161a18;
-  border: var(--rule);
-  padding: 10px;
-  text-align: center;
-  color: #b0b5ad;
+.inspector .applied-panel {
+  background: none;
+  border: none;
+  border-top: 2px solid var(--text);
+  padding: 16px 0;
+}
+.inspector .applied-panel h2 {
+  font-size: 32px;
+  margin: 0;
+}
+.inspector .applied-panel h3 {
+  margin-top: 12px;
 }
 .hardware-picture {
-  max-width: 680px;
-  margin: auto;
+  padding: clamp(16px, 3vw, 44px);
 }
 .hardware-picture svg {
-  max-height: 360px;
+  filter: drop-shadow(0 8px 6px #10111645);
 }
-.hardware-study small,
+.plate-key,
+.plate-key a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plate-key {
+  justify-content: space-between;
+  font: 12px var(--mono);
+  padding: 0 16px 16px;
+  flex-wrap: wrap;
+}
+.plate-key a:hover {
+  text-decoration: underline;
+}
+.inspector .applied-options {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 12px;
+}
+.inspector .applied-options button {
+  border: none;
+  border-bottom: var(--rule);
+  background: none;
+  border-radius: 0;
+  padding: 12px 4px;
+  color: var(--secondary);
+}
+.inspector .applied-options button:hover,
+.inspector .applied-options button[aria-pressed='true'] {
+  background: var(--panel2);
+  color: var(--text);
+}
+@media (max-width: 840px) {
+  .applied-split.inspector {
+    grid-template-columns: 1fr;
+  }
+  .inspector .applied-options {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .inspector .applied-options button {
+    font-size: 13px;
+  }
+  .plate-key {
+    font-size: 11px;
+    padding: 0 10px 10px;
+  }
+}
+@media (max-width: 1100px) and (min-width: 841px), (max-width: 620px) {
+  .inspector .applied-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .layout-controls small {
-  font: 10px var(--mono);
+  font: 12px var(--mono);
 }
 .source-link {
-  color: var(--accentText);
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
   font-size: 13px;
   display: inline-flex;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
 }
 .applied-toolbar,
@@ -102,7 +165,7 @@
   margin: 16px 0;
 }
 .button-row {
-  margin-top: 15px;
+  margin-top: 16px;
 }
 .layout-controls {
   margin: 16px 0;
@@ -112,24 +175,24 @@
 .field-label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
   color: var(--muted);
 }
 .layout-controls label:has(input[type='checkbox']) {
   flex-direction: row;
   align-items: center;
-  height: 35px;
+  height: 36px;
 }
 .field-label {
-  margin: 15px 0;
+  margin: 16px 0;
 }
 .applied select,
 .applied textarea,
 .applied input:not([type='checkbox']) {
   border: var(--rule);
-  border-radius: 2px;
-  padding: 7px 9px;
+  border-radius: var(--radius);
+  padding: 8px;
   background: var(--bg);
   color: var(--text);
   max-width: 100%;
@@ -154,13 +217,13 @@
   border-collapse: collapse;
   width: 100%;
   font-size: 13px;
-  margin: 14px 0;
+  margin: 16px 0;
 }
 .applied th,
 .applied td {
   text-align: left;
   vertical-align: top;
-  padding: 10px;
+  padding: 12px;
   border-bottom: var(--rule);
 }
 .applied td {
@@ -169,9 +232,9 @@
 .acceptance-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   border-bottom: var(--rule);
-  padding: 10px 0;
+  padding: 12px 0;
   font-size: 14px;
 }
 .applied textarea {
@@ -198,42 +261,51 @@
 .rules-row div {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
 }
 .rules-row small {
-  font: 11px var(--mono);
+  font: 12px var(--mono);
   color: var(--muted);
 }
 .rules-row p {
-  margin: 7px 0 0;
+  margin: 8px 0 0;
 }
+
 .port-hotspot {
   cursor: pointer;
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.65;
+}
+.port-hotspot[aria-pressed='true'] {
+  fill: #ff334022;
+  stroke: #ff4249;
+  filter: drop-shadow(0 0 0.2px #2a0405);
 }
 .port-hotspot:hover,
 .port-hotspot:focus-visible {
-  fill: #e252581f;
-  stroke: #f86568;
+  fill: #ffffff25;
+  stroke: white;
 }
 .connector-cavities {
-  margin: 1rem 0;
-  padding: 1rem 0;
+  margin: 16px 0;
+  padding: 16px 0;
   border-block: var(--rule);
 }
 .connector-cavities code {
-  font-size: 0.8rem;
+  font-size: 12px;
   color: var(--muted);
 }
 .connector-cavities table {
-  margin: 0.6rem 0;
+  margin: 8px 0;
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 14px;
 }
 .connector-cavities th,
 .connector-cavities td {
-  padding: 0.33rem 0.5rem;
+  padding: 4px 8px;
   border-bottom: var(--rule);
   text-align: left;
 }

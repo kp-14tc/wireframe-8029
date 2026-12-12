@@ -88,21 +88,21 @@ export function ReferencePage() {
   )
   return (
     <section className="page learning-page">
-      <h1>Reference Library</h1>
-      <p className="subtitle">
-        Search tutorials, manufacturer documentation and hands-on demonstrations.
-      </p>
-      <section className="panel reference-filters" aria-label="Resource search">
+      <header className="reference-masthead">
+        <h1>Reference library</h1>
+        <p className="subtitle">Find a lesson, manufacturer document or hands-on demonstration</p>
         <label className="reference-search">
           <Search size={17} />
           <span className="learning-sr">Search learning resources</span>
           <input
             type="search"
-            placeholder="Try “wire a Kraken” or “pin backs out”"
+            placeholder="Search by part or task"
             value={query}
             onChange={(e) => update('q', e.target.value, true)}
           />
         </label>
+      </header>
+      <section className="reference-filters" aria-label="Resource filters">
         <nav className="resource-types" aria-label="Resource type">
           {(Object.keys(types) as ResourceType[]).map((key) => (
             <button
@@ -174,9 +174,9 @@ export function ReferencePage() {
           </header>
           <div className="tutorial-results">
             {tutorials.slice(0, all ? 3 : undefined).map(({ lesson, section }) => (
-              <article className="panel tutorial-result" key={lesson.id}>
+              <article className="tutorial-result" key={lesson.id}>
                 <span className="resource-meta">
-                  Unit {lesson.unit} · {lesson.minutes} min
+                  Unit {String(lesson.unit).padStart(2, '0')} · {lesson.minutes} min
                 </span>
                 <h3>
                   <Link to={'/learn/' + lesson.id}>{lesson.title}</Link>

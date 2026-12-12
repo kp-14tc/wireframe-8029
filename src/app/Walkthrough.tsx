@@ -7,7 +7,7 @@ import './walkthrough.css'
 export function FirstVisitGuide({ onStart, onDismiss }: { onStart: () => void; onDismiss: () => void }) {
   return (
     <section className="tour-welcome" aria-label="Welcome to Wireframe 8029">
-      <strong>Welcome to Wireframe 8029</strong>
+      <strong>Wireframe 8029 workspace guide</strong>
       <button type="button" className="tour-start" aria-haspopup="dialog" onClick={onStart}>
         <Compass size={16} aria-hidden /> Take the tour
       </button>

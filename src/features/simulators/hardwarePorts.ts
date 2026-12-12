@@ -1,3 +1,4 @@
+import { canCenters, faceOffset } from '../../hardware/systemcoreLayout'
 import { encoderMount } from '../../hardware/mk5iLayout'
 import type { Architecture, DeviceKind, QuarterTurn } from '../../types/contracts'
 import { branchProfiles, legacyPdpBranches } from '../../hardware/profiles'
@@ -27,8 +28,8 @@ const port = (x: number, y: number, side: Side, diameter = 8): HardwarePort => (
 function distributionPorts(hub: boolean): Ports {
   const pins: Ports = hub
     ? {
-        pos: port(112, 182, 'bottom'),
-        neg: port(135, 182, 'bottom'),
+        pos: port(111, 188, 'bottom'),
+        neg: port(128, 188, 'bottom'),
         'can1-high': port(62, 185, 'bottom', 7),
         'can1-low': port(71, 185, 'bottom', 7),
       }
@@ -45,14 +46,14 @@ function distributionPorts(hub: boolean): Ports {
       const left = physicalChannel >= half
       const row = left ? physicalChannel - half : half - 1 - physicalChannel
       const y = (hub ? 19 : 30) + row * (hub ? 12.7 : 14.4)
-      const x = left ? 35 : 145
+      const x = left ? (hub ? 49 : 35) : hub ? 131 : 145
       const side = left ? 'left' : 'right'
       pins['out' + channel] = port(x, y + (left ? 3.1 : -3.1), side, 5.4)
       pins['return' + channel] = port(x, y + (left ? -3.1 : 3.1), side, 5.4)
     } else if (hub && typeof physicalChannel === 'number') {
       const y = 149 + (physicalChannel - 20) * 8
-      pins['out' + channel] = port(44, y, 'left', 6)
-      pins['return' + channel] = port(34, y, 'left', 6)
+      pins['out' + channel] = port(46, y - 1.95, 'left', 3.5)
+      pins['return' + channel] = port(46, y + 1.95, 'left', 3.5)
     }
   }
   if (!hub) {
@@ -65,17 +66,21 @@ function distributionPorts(hub: boolean): Ports {
   }
   return pins
 }
+// Separate pair handles sideways for routing. They represent conductors, not a pinout.
+function controllerPort(x: number, y: number, side: Side = 'top', size = 5.5) {
+  return port(x + faceOffset.x, y + faceOffset.y, side, size)
+}
 const controllers: Record<Architecture, Ports> = {
   systemcore: {
-    ethernet: port(142.5, 35, 'right', 10),
-    rsl: port(66, 15, 'top', 6),
-    pos: port(46, 14, 'top', 5.5),
-    neg: port(53, 14, 'top', 5.5),
+    ethernet: controllerPort(125, 29.5, 'right', 10),
+    rsl: controllerPort(8, 57.5, 'bottom', 6),
+    pos: controllerPort(26.6, 10),
+    neg: controllerPort(32.6, 10),
     ...Object.fromEntries(
-      Array.from({ length: 5 }, (_, i) => [
-        ['can' + (i + 1) + '-high', port(80 + i * 15, 16, 'top', 5.5)],
-        ['can' + (i + 1) + '-low', port(87 + i * 15, 16, 'top', 5.5)],
-      ]).flat(),
+      canCenters.flatMap((x, i) => [
+        ['can' + (i + 1) + '-high', controllerPort(x - 3, 7.2)],
+        ['can' + (i + 1) + '-low', controllerPort(x + 3, 7.2)],
+      ]),
     ),
   },
   rio1: rioPorts(),
@@ -131,7 +136,7 @@ const components: Record<Exclude<DeviceKind, 'controller'>, Ports> = {
   camera: { pos: port(135, 28, 'right'), neg: port(135, 41, 'right') },
   rsl: { rsl: port(90, 69, 'bottom', 9) },
   radio: {
-    aux1: port(58, 52, 'bottom', 9),
+    aux1: port(58, 55, 'bottom', 9),
     aux2: port(88, 55, 'bottom', 9),
     pos: port(116, 56, 'bottom', 6),
     neg: port(124, 56, 'bottom', 6),

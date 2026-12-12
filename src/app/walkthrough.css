@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding-inline: 5px;
+  padding-inline: 4px;
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -24,7 +24,7 @@
 main > .tour-welcome {
   background: var(--panel);
   border-bottom: var(--rule);
-  padding: 3px var(--gutter);
+  padding: 4px var(--gutter);
   font-size: 13px;
 }
 .tour-welcome strong {
@@ -33,7 +33,7 @@ main > .tour-welcome {
 }
 .tour-start svg,
 .tour-dialog header svg {
-  color: var(--accentText);
+  color: var(--muted);
 }
 .tour-dismiss {
   display: grid;
@@ -56,15 +56,15 @@ main > .tour-welcome {
   position: fixed;
   inset: auto 16px 16px auto;
   margin: 0;
-  padding: 18px;
+  padding: 20px;
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
   color: var(--text);
   background: var(--panel);
   border: var(--rule);
-  border-top: 3px solid var(--accent);
-  box-shadow: 0 10px 44px #0006;
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 8px 24px #0002;
   border-radius: var(--radius);
 }
 .tour-dialog[data-position='top'] {
@@ -91,7 +91,7 @@ main > .tour-welcome {
   color: var(--muted);
 }
 .tour-dialog h2 {
-  margin: 10px 0 6px;
+  margin: 12px 0 8px;
   font-size: 21px;
   line-height: 1.18;
 }
@@ -105,7 +105,7 @@ main > .tour-welcome {
   line-height: 1.5;
 }
 .tour-destination {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 13px;
   color: var(--accentText);
   width: fit-content;
@@ -127,8 +127,8 @@ main > .tour-welcome {
   }
   .walkthrough-launch,
   .tour-start {
-    padding-inline: 2px;
+    padding-inline: 4px;
     font-size: 12px;
-    gap: 5px;
+    gap: 4px;
   }
 }

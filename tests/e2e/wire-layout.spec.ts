@@ -177,3 +177,74 @@ test('drags a straight wire through a camera and grabs it again inside the hitbo
   await page.getByRole('button', { name: 'Reset to automatic routing' }).click()
   await expect.poll(readRoute).toBeUndefined()
 })
+
+test('traces a device and an individual connection without moving or editing the wiring', async ({
+  page,
+}) => {
+  await page.goto('/simulators/wiring?view=realistic')
+  const edges = page.locator('.react-flow__edge')
+  const lit = page.locator('.react-flow__edge [data-traced]')
+  await expect(lit).toHaveCount(67)
+  const paths = () =>
+    edges.locator('.react-flow__edge-path').evaluateAll((items) => items.map((p) => p.getAttribute('d')))
+  const before = await paths()
+  await page.locator('.react-flow__node[data-id="mk5i-fl-drive"] .sim-node-heading').click()
+  await expect(lit).toHaveCount(6)
+  await page
+    .getByRole('group', { name: 'Conductor visibility' })
+    .getByRole('button', { name: 'CAN', exact: true })
+    .click()
+  await expect(lit).toHaveCount(4)
+  const edge = page.locator('.react-flow__edge[data-id="bus1-mk5i-fl-drive-high"]')
+  await edge.focus()
+  await edge.press('Enter')
+  await expect(lit).toHaveCount(1)
+  await expect(page.locator('.sim-contact-active')).toHaveCount(2)
+  await expect(page.locator('.sim-portrait-note')).toContainText('Front left')
+  await page.getByRole('button', { name: 'Zoom to wire endpoints' }).click()
+  await page.getByRole('button', { name: 'Clear trace' }).click()
+  await expect(lit).toHaveCount(32)
+  expect(await paths()).toEqual(before)
+  await expect(page.getByRole('button', { name: 'Undo change' })).toBeDisabled()
+})
+
+test('imports the whole circuit with a distant saved bend, then auto-routes and undoes in one step', async ({
+  page,
+}) => {
+  const project = makeReferenceBench()
+  project.name = 'Guest robot'
+  project.wires[0].route = [{ x: -730, y: -430 }]
+  await page.goto('/simulators/wiring')
+  const filters = page.getByRole('group', { name: 'Conductor visibility' })
+  await filters.getByRole('button', { name: 'CAN', exact: true }).click()
+  await page
+    .locator('.sim-workbench input[type=file]')
+    .setInputFiles({
+      name: 'guest.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(project)),
+    })
+  await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue('Guest robot')
+  await expect(filters.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const read = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('wireframe8029.v1.workbench-draft')!) as Project)
+  await expect.poll(read).toEqual(project)
+  const edge = page.locator('.react-flow__edge-path').first()
+  await expect
+    .poll(() =>
+      edge.evaluate((el) => {
+        const box = el.getBoundingClientRect(),
+          canvas = el.closest('.sim-flow')!.getBoundingClientRect()
+        return box.width > 0 && box.left >= canvas.left && box.top >= canvas.top
+      }),
+    )
+    .toBe(true)
+  await page.getByText('Project actions', { exact: true }).click()
+  await page.getByRole('button', { name: /Auto-route all wires/ }).click()
+  await expect.poll(async () => (await read()).wires[0].route).toBeUndefined()
+  await page.getByRole('button', { name: 'Undo change' }).click()
+  await expect.poll(read).toEqual(project)
+})

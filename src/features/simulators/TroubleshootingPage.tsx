@@ -303,35 +303,35 @@ export default function TroubleshootingPage() {
         <div>
           <div className="eyebrow">Applied diagnostics</div>
           <h1>Competition troubleshooting</h1>
-          <p>Investigate a robot fault, capture meter evidence, and verify a repair in the simulator.</p>
+          <p>Find the fault, record meter readings and verify the repair</p>
         </div>
+        <section className="sim-case-controls">
+          <label className="sim-field">
+            <span>Case</span>
+            <select
+              aria-label="Case"
+              value={cause}
+              onChange={(event) => setCause(event.target.value as Cause)}
+            >
+              {(Object.keys(scenarioNames) as Cause[]).map((value) => (
+                <option value={value} key={value}>
+                  {scenarioNames[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <NumericField
+            label="Scenario seed"
+            value={seed}
+            min={0}
+            max={1_000_000_000}
+            onChange={setSeed}
+          />
+          <button className="btn" onClick={() => setRevision((value) => value + 1)}>
+            <RotateCcw size={15} aria-hidden /> Restart case
+          </button>
+        </section>
       </header>
-      <section className="panel sim-case-controls">
-        <label className="sim-field">
-          <span>Case</span>
-          <select
-            aria-label="Case"
-            value={cause}
-            onChange={(event) => setCause(event.target.value as Cause)}
-          >
-            {(Object.keys(scenarioNames) as Cause[]).map((value) => (
-              <option value={value} key={value}>
-                {scenarioNames[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <NumericField
-          label="Scenario seed"
-          value={seed}
-          min={0}
-          max={1_000_000_000}
-          onChange={setSeed}
-        />
-        <button className="btn" onClick={() => setRevision((value) => value + 1)}>
-          <RotateCcw size={15} aria-hidden /> Restart case
-        </button>
-      </section>
       <ActiveCase key={`${cause}-${seed}-${revision}`} caseData={caseData} />
     </section>
   )

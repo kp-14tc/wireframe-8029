@@ -144,3 +144,60 @@ test('shares a bookmark and note between the recommended and canonical lesson', 
   await page.getByRole('button', { name: 'Study note' }).click()
   await expect(page.getByLabel('Your technical notes')).toHaveValue('Measure both supply pins.')
 })
+
+test('the phone curriculum opens on demand and closes when a lesson is chosen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/learn/systemcore-robot-architecture')
+  const toggle = page.getByRole('button', { name: 'Course units' })
+  const units = page.getByRole('navigation', { name: 'Course units' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(units).toBeHidden()
+  await toggle.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await units.getByRole('link', { name: 'Build a minimal control system' }).click()
+  await expect(page.getByRole('heading', { name: 'Build a minimal control system' })).toBeInViewport()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await expect(toggle).toBeHidden()
+  await expect(units).toBeVisible()
+  await expect(units.locator('[aria-current="page"]')).toHaveText('Build a minimal control system')
+})
+
+test('progress keeps all skill metrics together on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/progress')
+  const table = page.getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveCount(5)
+  const row = table.getByRole('row').nth(1)
+  await row.scrollIntoViewIfNeeded()
+  for (const cell of await row.getByRole('cell').all()) {
+    await expect(cell).toBeInViewport({ ratio: 1 })
+  }
+  expect(await table.evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true)
+  await row.getByRole('link').click()
+  await expect(page).toHaveURL(/\/learn\//)
+})
+
+test('practice modes form complete rows from laptop to phone', async ({ page }) => {
+  await page.goto('/practice')
+  const modes = page.locator('[aria-label="Practice options"] button')
+  await expect(modes).toHaveCount(6)
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, columns] of [
+    [1366, 6],
+    [1024, 3],
+    [768, 3],
+    [375, 2],
+  ]) {
+    await page.setViewportSize({ width, height: 768 })
+    const rows = await modes.evaluateAll((buttons) => {
+      const counts = new Map<number, number>()
+      for (const button of buttons) {
+        const y = button.getBoundingClientRect().top
+        counts.set(y, (counts.get(y) ?? 0) + 1)
+      }
+      return [...counts.values()]
+    })
+    expect(rows, 'Practice options at ' + width).toEqual(Array(6 / columns).fill(columns))
+  }
+})

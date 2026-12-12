@@ -12,7 +12,7 @@ export default function RuleReview() {
         ← Reference library
       </Link>
       <h1>Season rule review</h1>
-      <p className="subtitle">Review the saved wiring draft against the selected edition.</p>
+      <p className="subtitle">Check your saved wiring draft against the selected rules edition</p>
       <div className="panel applied-panel">
         <label className="field-label">
           Rules edition

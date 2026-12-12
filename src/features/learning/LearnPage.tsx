@@ -35,6 +35,7 @@ function wasPlaced(attempts: ReturnType<typeof useAttempts>, lesson: CourseLesso
 
 export function LearnPage() {
   const { lessonId } = useParams()
+  const [unitsOpen, setUnitsOpen] = useState(false)
   const attempts = useAttempts()
   const recommended =
     lessons.find((lesson) => lesson.unit > 0 && !lessonCompleted(attempts, lesson.id)) ?? lessons[0]
@@ -53,7 +54,16 @@ export function LearnPage() {
   return (
     <section className="page learning-page">
       <div className="learning-layout">
-        <nav className="panel learning-nav" aria-label="Course units">
+        <button
+          type="button"
+          className="btn course-toggle"
+          aria-expanded={unitsOpen}
+          aria-controls="course-units"
+          onClick={() => setUnitsOpen(!unitsOpen)}
+        >
+          Course units <ChevronDown aria-hidden />
+        </button>
+        <nav id="course-units" className="learning-nav" aria-label="Course units">
           <Link className="find-tutorials" to="/reference?type=tutorials">
             Search tutorials →
           </Link>
@@ -76,6 +86,7 @@ export function LearnPage() {
                   <Link
                     key={candidate.id}
                     to={`/learn/${candidate.id}`}
+                    onClick={() => setUnitsOpen(false)}
                     aria-current={candidate.id === lesson.id ? 'page' : undefined}
                   >
                     {lessonCompleted(attempts, candidate.id) && (
@@ -119,7 +130,7 @@ function LessonViewer({
   const transferAttempted = attempts.some((attempt) => attempt.question === `transfer-${lesson.id}`)
   const related = sources.filter((source) => lesson.sources.includes(source.id))
   return (
-    <article className="panel lesson-view">
+    <article className="lesson-view">
       <header className="lesson-header">
         <div className="lesson-meta">
           <span>

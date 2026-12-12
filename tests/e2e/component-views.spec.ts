@@ -67,7 +67,14 @@ test('switches the same circuit between views and remembers the preference', asy
   await page.getByRole('button', { name: 'Realistic', exact: true }).click()
   const drawings = page.locator('.sim-hardware-portrait > svg')
   await expect(drawings).toHaveCount(21)
-  await expect(page.locator('.sim-hardware-portrait img, .sim-hardware-portrait image')).toHaveCount(0)
+  // The only raster layer is the local STEP render. All connectors remain addressable SVG.
+  const layers = page.locator('.sim-hardware-portrait image')
+  await expect(layers).toHaveCount(1)
+  await expect(
+    page.locator('.sim-hardware-portrait[data-device-id="controller"] image'),
+  ).toHaveAttribute('href', '/assets/systemcore-face.png')
+  await expect(page.locator('.sim-hardware-portrait:not(:has([data-socket]))')).toHaveCount(0)
+  await expect(page.locator('.sim-wire-jacket')).toHaveCount(67)
   await expect(edges).toHaveCount(67)
   expect(await addresses()).toEqual(before)
   expect(await saved()).toEqual(originalProject)
@@ -419,4 +426,56 @@ test('selects the whole plate in panel layout and moves it by its origin', async
   await expect(x).toHaveValue('32')
   await select.selectOption('mk5i-fl-encoder')
   await expect(page.getByRole('button', { name: /^Rotate 90°/ })).toBeVisible()
+})
+
+test('direct realistic preview preserves the preferred view and project history', async ({ page }) => {
+  await page.goto('/simulators/wiring?view=realistic')
+  await expect(page.getByRole('button', { name: 'Realistic', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.locator('.sim-wire-jacket')).toHaveCount(67)
+  expect(await page.evaluate(() => localStorage.getItem('wireframe8029.v1.component-view'))).toBeNull()
+  await page.getByRole('button', { name: 'De-energize', exact: true }).click()
+  await page.getByRole('button', { name: 'Schematic', exact: true }).click()
+  await expect(page).toHaveURL(/wiring$/)
+  await expect(page.getByRole('button', { name: 'Undo change' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Undo change' }).click()
+  await expect(page.getByRole('button', { name: 'De-energize', exact: true })).toBeVisible()
+})
+
+test('shows the assembled MK5i and fits the whole cutaway inside the wiring canvas', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/simulators/wiring?view=realistic')
+  const frame = page.locator('[data-module-id="mk5i-fl"]')
+  await frame.locator('button').click()
+  const preview = page.locator('.sim-module-portrait img')
+  await expect(preview).toBeVisible()
+  await preview.evaluate((el: HTMLImageElement) => el.decode())
+  const plate = frame.locator('svg image')
+  await expect(plate).toHaveAttribute('href', /mk5i-top\.webp$/)
+  await plate.evaluate(async (el: SVGImageElement) => {
+    const image = new Image()
+    image.src = el.href.baseVal
+    await image.decode()
+  })
+  await page.getByRole('button', { name: 'Zoom to selected component' }).click()
+  await expect
+    .poll(() =>
+      frame.evaluate((el) => {
+        const bounds = el.getBoundingClientRect()
+        const board = el.closest('.sim-flow')!.getBoundingClientRect()
+        return (
+          bounds.height > board.height * 0.6 &&
+          bounds.left >= board.left &&
+          bounds.top >= board.top &&
+          bounds.right <= board.right &&
+          bounds.bottom <= board.bottom
+        )
+      }),
+    )
+    .toBe(true)
+  await expect(page.getByRole('button', { name: 'Undo change' })).toBeDisabled()
 })

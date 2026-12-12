@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   routeWire,
+  svgWirePath,
   crosses,
   type BoardBox,
   type Point,
@@ -88,3 +89,77 @@ it('keeps manually permitted bends and straight runs inside a component', () => 
   expect(routeWire(a, b, boxes, [pin]).pins).toEqual([pin])
   assertClear(routeWire(a, b, boxes).points, [middle])
 })
+
+it('caps realistic bends at half a short stub and keeps schematic corners square', () => {
+  const path = [
+    { x: 0, y: 0 },
+    { x: 0, y: 4 },
+    { x: 20, y: 4 },
+    { x: 20, y: 32 },
+  ]
+  expect(svgWirePath(path, 6)).toBe('M0 0 L0 2 Q0 4 2 4 L14 4 Q20 4 20 10 L20 32')
+  expect(svgWirePath(path)).toBe('M0 0 L0 4 L20 4 L20 32')
+})
+
+import { planWires } from '../../src/features/simulators/wireRouting'
+import { wiringBoard } from '../../src/features/simulators/deviceGeometry'
+import { makeMk5iRobot } from '../../src/features/simulators/mk5iRobot'
+
+it('separates competing automatic runs, respects fixed routes, and ignores import order', () => {
+  const contacts = new Map<string, Contact>([
+    ['a:1', a],
+    ['b:1', b],
+    ['a:2', { ...a, y: 62 }],
+    ['b:2', { ...b, y: 62 }],
+  ])
+  const sample = makeReferenceBench().wires[0]
+  const wires = [
+    { ...sample, id: 'auto', a: 'a:1', b: 'b:1' },
+    { ...sample, id: 'fixed', a: 'a:2', b: 'b:2', route: [{ x: 180, y: 62 }] },
+  ]
+  const saved = structuredClone(wires)
+  const { routes } = planWires(wires, contacts, ends)
+  expect(routes.get('fixed')!.pins).toEqual(wires[1].route)
+  expect(routes.get('auto')!.points.some((p) => Math.abs(p.y - 62) >= 9)).toBe(true)
+  expect(planWires([...wires].reverse(), contacts, ends).routes).toEqual(routes)
+  expect(wires).toEqual(saved)
+})
+
+for (const realistic of [false, true]) {
+  it('keeps the full MK5i ' + (realistic ? 'realistic' : 'schematic') + ' board readable', () => {
+    const robot = makeMk5iRobot()
+    const { boxes, contacts } = wiringBoard(robot.devices, robot.architecture, realistic)
+    const { routes } = planWires(robot.wires, contacts, boxes)
+    expect(routes.size).toBe(robot.wires.length)
+    const drawn: { horizontal: boolean; line: number; lo: number; hi: number }[] = []
+    let overlap = 0,
+      total = 0
+    for (const [id, { points, a, b }] of routes) {
+      expect(points[0]).toEqual(a)
+      expect(points.at(-1)).toEqual(b)
+      const others = boxes.filter((box) => box.id !== a.device && box.id !== b.device)
+      for (let i = 1; i < points.length; i++) {
+        const p = points[i - 1],
+          q = points[i],
+          horizontal = p.y === q.y
+        expect(horizontal || p.x === q.x, id + ' diagonal ' + JSON.stringify([p, q])).toBe(true)
+        expect(
+          others.filter((box) => crosses(p, q, box)).map((box) => box.id),
+          id + ' crosses a device',
+        ).toEqual([])
+        const line = horizontal ? p.y : p.x,
+          k = horizontal ? 'x' : 'y'
+        const lo = Math.min(p[k], q[k]),
+          hi = Math.max(p[k], q[k])
+        total += hi - lo
+        for (const previous of drawn) {
+          if (previous.horizontal === horizontal && Math.abs(line - previous.line) < 1)
+            overlap += Math.max(0, Math.min(hi, previous.hi) - Math.max(lo, previous.lo))
+        }
+        drawn.push({ horizontal, line, lo, hi })
+      }
+    }
+    // Directly shared socket leads are unavoidable. Long hidden wires are not.
+    expect(overlap / total).toBeLessThan(0.04)
+  })
+}

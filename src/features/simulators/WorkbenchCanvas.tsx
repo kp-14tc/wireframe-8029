@@ -8,14 +8,13 @@ import {
   turnTransform,
 } from '../../hardware/orientation'
 import {
-  mountedPosition,
-  workspaceModules,
+  wiringBoard,
   portraitGeometry,
   schematicWidth,
   schematicHeight,
   schematicPin,
 } from './deviceGeometry'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
   Background,
   ConnectionMode,
@@ -30,6 +29,7 @@ import {
 import type { Connection, Node, NodeProps, ReactFlowInstance, XYPosition } from '@xyflow/react'
 import {
   ScanSearch,
+  Maximize,
   BatteryCharging,
   Camera,
   CircuitBoard,
@@ -45,7 +45,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { faceHeight, faceWindow, hardwarePorts, orientPort } from './hardwarePorts'
 import { RoutedWire, type WireEdge } from './RoutedWire'
-import { routingObstacles, type BoardBox, type Point } from './wireRouting'
+import { planWires, type Point } from './wireRouting'
 import { movedPositions } from './swerveModule'
 import { HardwarePortrait } from './HardwarePortrait'
 import type { Architecture, DeviceKind, Project, Signal, Simulation } from '../../types/contracts'
@@ -225,7 +225,7 @@ function DeviceCard({ data, selected, id }: NodeProps<DeviceNode>) {
             id={pin.id}
             type="source"
             position={turnedSide(base.side, angle) as Position}
-            className={'sim-schematic-pin ' + (visibleSignal(pin.signal, filter) ? '' : 'sim-dimmed')}
+            className={`sim-schematic-pin ${data.activePins?.includes(pin.id) ? 'sim-contact-active' : visibleSignal(pin.signal, filter) ? '' : 'sim-dimmed'}`}
             title={device.name + ' · ' + pin.label}
             style={{ left: p.x, top: p.y, background: signalStyle[pin.signal].color }}
           />
@@ -290,7 +290,7 @@ export default function WorkbenchCanvas({
     if (!flow.current || !followBounds.current) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        if (followBounds.current) void flow.current?.fitView(fitOptions)
+        if (followBounds.current) fitBoard()
       })
     })
     return () => cancelAnimationFrame(frame)
@@ -305,23 +305,39 @@ export default function WorkbenchCanvas({
   )
   const selectedWire =
     selection?.type === 'wire' ? project.wires.find((w) => w.id === selection.id) : undefined
-  const modules = useMemo(() => workspaceModules(project.devices), [project.devices])
+  const { modules, contacts, boxes } = useMemo(
+    () => wiringBoard(project.devices, project.architecture, view === 'realistic', moving),
+    [project.devices, project.architecture, view, moving],
+  )
+  const { routes, obstacles, extendedBounds } = useMemo(
+    () => planWires(project.wires, contacts, boxes),
+    [project.wires, contacts, boxes],
+  )
+  const fitBoard = useEffectEvent(() => {
+    if (extendedBounds) void flow.current?.fitBounds(extendedBounds, fitOptions)
+    else void flow.current?.fitView(fitOptions)
+  })
+  const focused = useMemo(() => {
+    if (!selection) return null
+    if (selection.type === 'wire') return new Set([selection.id])
+    const ids = new Set(
+      selection.type === 'module' ? modules.get(selection.id)?.members.map((d) => d.id) : [selection.id],
+    )
+    return new Set(
+      project.wires
+        .filter((w) => ids.has(splitAddress(w.a).deviceId) || ids.has(splitAddress(w.b).deviceId))
+        .map((w) => w.id),
+    )
+  }, [selection, modules, project.wires])
   const plateDrag = useRef<{ id: string; start: XYPosition; original: XYPosition; zoom: number } | null>(
     null,
   )
-  const baseNodes = useMemo(
+  const nodes = useMemo(
     () =>
-      project.devices.map<DeviceNode>((device) => ({
+      project.devices.map<DeviceNode>((device, i) => ({
         id: device.id,
         type: 'device',
-        position: device.mk5i
-          ? mountedPosition(
-              device,
-              modules.get(device.mk5i.id)!,
-              project.architecture,
-              view === 'realistic',
-            )
-          : { x: device.x, y: device.y },
+        position: { x: boxes[i].left, y: boxes[i].top },
         measured: measured[device.id],
         data: {
           device,
@@ -341,7 +357,7 @@ export default function WorkbenchCanvas({
       })),
     [
       project.devices,
-      modules,
+      boxes,
       project.architecture,
       measured,
       simulation.states,
@@ -351,49 +367,21 @@ export default function WorkbenchCanvas({
       selectedWire,
     ],
   )
-  const nodes = useMemo(
-    () =>
-      baseNodes.map((node) =>
-        moving[node.id]
-          ? {
-              ...node,
-              position: {
-                x: node.position.x + moving[node.id].x - node.data.device.x,
-                y: node.position.y + moving[node.id].y - node.data.device.y,
-              },
-            }
-          : node,
-      ),
-    [baseNodes, moving],
-  )
-  const boxes = useMemo<BoardBox[]>(
-    () =>
-      nodes.map((n) => ({
-        id: n.id,
-        left: n.position.x,
-        top: n.position.y,
-        right:
-          n.position.x +
-          (n.measured?.width ??
-            (view === 'realistic' ? portraitGeometry(n.data.device, project.architecture).width : 182)),
-        bottom: n.position.y + (n.measured?.height ?? 100),
-        labelSide:
-          view === 'realistic'
-            ? portraitGeometry(n.data.device, project.architecture).labelSide
-            : undefined,
-      })),
-    [nodes, view, project.architecture],
-  )
-  const lanes = useMemo(() => Array.from({ length: 5 }, (_, i) => routingObstacles(boxes, i)), [boxes])
   const edges = useMemo(
     () =>
-      project.wires.flatMap<WireEdge>((wire, lane) => {
+      project.wires.flatMap<WireEdge>((wire) => {
         const signal = signalByAddress.get(wire.a)
-        if (!signal) return []
+        const geometry = routes.get(wire.id)
+        if (!signal || !geometry) return []
         const source = splitAddress(wire.a)
         const target = splitAddress(wire.b)
         const style = signalStyle[signal]
+        // Visual weight classes only. Gauge still comes from the electrical project.
+        const heavy = wire.awg <= 6,
+          power = wire.awg <= 14
+        const jacket = heavy ? 6 : power ? 4.3 : 3.1
         const selected = selection?.id === wire.id && selection.type === 'wire'
+        const active = selected || (visibleSignal(signal, filter) && (!focused || focused.has(wire.id)))
         const label = `${style.label} from ${describeAddress(project, wire.a)} to ${describeAddress(project, wire.b)}`
         return [
           {
@@ -406,7 +394,9 @@ export default function WorkbenchCanvas({
             data: {
               boxes,
               pins: wire.route ?? [],
-              obstacles: lanes[lane % lanes.length],
+              obstacles,
+              geometry,
+              active,
               onRoute,
               realistic: view === 'realistic',
             },
@@ -414,14 +404,15 @@ export default function WorkbenchCanvas({
             selected,
             style: {
               stroke: style.color,
-              strokeWidth: selected ? 3.8 : 2.5,
-              strokeDasharray: style.dash,
-              opacity: visibleSignal(signal, filter) || selected ? 1 : 0.18,
+              strokeWidth: view === 'realistic' ? jacket + (selected ? 1.5 : 0) : selected ? 3.8 : 2.5,
+              strokeDasharray: view === 'realistic' ? undefined : style.dash,
+              strokeLinecap: view === 'realistic' ? 'round' : undefined,
+              opacity: active ? 1 : 0.095,
             },
           },
         ]
       }),
-    [project, signalByAddress, selection, filter, boxes, lanes, view, onRoute],
+    [project, signalByAddress, selection, filter, boxes, routes, obstacles, focused, view, onRoute],
   )
 
   return (
@@ -470,11 +461,12 @@ export default function WorkbenchCanvas({
           }
           for (const change of changes) {
             if (change.type === 'position' && change.position) {
-              const base = baseNodes.find((n) => n.id === change.id)
+              const base = nodes.find((n) => n.id === change.id)
               if (!base) continue
+              const currentPosition = moving[change.id] ?? base.data.device
               const position = {
-                x: base.data.device.x + change.position.x - base.position.x,
-                y: base.data.device.y + change.position.y - base.position.y,
+                x: currentPosition.x + change.position.x - base.position.x,
+                y: currentPosition.y + change.position.y - base.position.y,
               }
               const positions = movedPositions(project.devices, change.id, position)
               setMoving((current) => ({ ...current, ...positions }))
@@ -503,10 +495,11 @@ export default function WorkbenchCanvas({
         onNodeClick={(_, node) => onSelect({ id: node.id, type: 'device' })}
         onEdgeClick={(_, edge) => onSelect({ id: edge.id, type: 'wire' })}
         onPaneClick={() => onSelect(null)}
-        fitView
-        fitViewOptions={fitOptions}
         onInit={(instance) => {
           flow.current = instance
+          // Queue exactly one fit. A deferred node-only fit would crop saved bends.
+          if (extendedBounds) void instance.fitBounds(extendedBounds, fitOptions)
+          else void instance.fitView(fitOptions)
         }}
         onMoveStart={(event) => {
           if (event) followBounds.current = false
@@ -538,6 +531,7 @@ export default function WorkbenchCanvas({
                   key={id}
                   className="sim-module-frame nopan nodrag"
                   data-module-id={id}
+                  data-facing={frame.angle}
                   data-selected={selection?.type === 'module' && selection.id === id}
                   style={{ transform: `translate(${left}px,${top}px)`, width: size, height: size }}
                   onPointerDown={(e) => {
@@ -633,10 +627,7 @@ export default function WorkbenchCanvas({
         )}
         <Background gap={21} size={1.15} color="#3a464c" />
         <Controls
-          fitViewOptions={fitOptions}
-          onFitView={() => {
-            followBounds.current = true
-          }}
+          showFitView={false}
           onZoomIn={() => {
             followBounds.current = false
           }}
@@ -647,16 +638,38 @@ export default function WorkbenchCanvas({
           aria-label="Wiring canvas zoom and fit controls"
         >
           <ControlButton
-            title="Zoom to selected component"
-            aria-label="Zoom to selected component"
-            disabled={!selection || selection.type === 'wire'}
+            title="Fit view"
+            aria-label="Fit view"
             onClick={() => {
-              if (!selection || selection.type === 'wire') return
+              followBounds.current = true
+              if (extendedBounds) void flow.current?.fitBounds(extendedBounds, fitOptions)
+              else void flow.current?.fitView(fitOptions)
+            }}
+          >
+            <Maximize size={16} />
+          </ControlButton>
+          <ControlButton
+            title={selectedWire ? 'Zoom to wire endpoints' : 'Zoom to selected component'}
+            aria-label={selectedWire ? 'Zoom to wire endpoints' : 'Zoom to selected component'}
+            disabled={!selection}
+            onClick={() => {
+              if (!selection) return
               followBounds.current = false
-              const targets =
-                selection.type === 'module' ? modules.get(selection.id)?.members : [{ id: selection.id }]
-              if (targets?.length)
-                void flow.current?.fitView({ nodes: targets, padding: '42px', maxZoom: 3 })
+              if (selection.type === 'module') {
+                const frame = modules.get(selection.id)
+                if (!frame) return
+                const size = mk5iEnvelopeMm * mk5iScale
+                // Include the rails and the plate handle beyond the three nodes.
+                void flow.current?.fitBounds(
+                  { x: frame.x, y: frame.y, width: size, height: size },
+                  { padding: '46px' },
+                )
+                return
+              }
+              const targets = selectedWire
+                ? [selectedWire.a, selectedWire.b].map((pin) => ({ id: splitAddress(pin).deviceId }))
+                : [{ id: selection.id }]
+              void flow.current?.fitView({ nodes: targets, padding: '42px', maxZoom: 3 })
             }}
           >
             <ScanSearch size={16} />

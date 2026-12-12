@@ -60,7 +60,6 @@ export default function OfflinePanel() {
   }
   return (
     <>
-      <hr />
       <h2>Offline training</h2>
       <p role="status">
         {supported ? message : 'Offline downloads are available in the production build.'}

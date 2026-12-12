@@ -158,3 +158,14 @@ it('wires the radio and signal light with dedicated, single-occupancy harnesses'
     validateProject({ ...p, wires: [...p.wires, { ...radio, id: 'duplicate-jack', b: 'radio:aux2' }] }),
   ).toBeNull()
 })
+
+it('uses the STEP envelope for Systemcore clearances and preserves legacy controller sizing', () => {
+  const robot = makeMk5iRobot()
+  const board = defaultBoard(robot)
+  const controller = () => analyzeBoard(robot, board).boxes.find((box) => box.id === 'controller')
+  expect(controller()).toMatchObject({ w: 135.5, h: 71.5 })
+  board.placements.controller.angle = 90
+  expect(controller()).toMatchObject({ w: 71.5, h: 135.5 })
+  robot.architecture = 'rio2'
+  expect(controller()).toMatchObject({ w: 80, h: 145 })
+})
