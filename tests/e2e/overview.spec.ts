@@ -4,7 +4,10 @@ import { lessons } from '../../src/content'
 test('the first laptop view exposes the lesson, hardware, and three workbenches', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.goto('/')
-  await expect(page.locator('.brand')).toContainText('wireFrame8029')
+  const brand = page.getByRole('link', { name: 'wireFrame8029 home' })
+  await expect(brand).toHaveAttribute('href', '/')
+  await expect(brand).toHaveText('')
+  await expect(brand.locator('img')).toBeVisible()
   await expect(page).toHaveTitle(/ \| wireFrame8029$/)
   await page.evaluate(() => document.fonts.ready)
   await expect(page.getByRole('link', { name: 'Start learning' })).toBeInViewport()
@@ -76,7 +79,9 @@ test('phone overview keeps a long unit title, course controls and directory reac
     lessons.filter((l) => l.unit > 0 && l.unit < 10).map((l) => l.id),
   )
   await page.reload()
-  await expect(page.getByRole('link', { name: 'wireFrame8029 home' })).toBeVisible()
+  const brand = page.locator('.topbar').getByRole('link', { name: 'wireFrame8029 home' })
+  await expect(brand).toHaveText('')
+  await expect(brand.locator('img')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Competition Troubleshooting' })).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Continue learning' })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)

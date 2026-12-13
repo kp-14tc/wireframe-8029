@@ -11,7 +11,8 @@ import {
   LayoutDashboard,
   LibraryBig,
   Menu,
-  PanelTop,
+  LayoutGrid,
+  Type,
   Settings2,
   Sun,
   Moon,
@@ -73,7 +74,17 @@ const navigation = [
     ],
   },
 ]
-function Settings({ theme, change }: { theme: string; change: (theme: string) => void }) {
+function Settings({
+  theme,
+  change,
+  iconsOnly,
+  onMenuChange,
+}: {
+  theme: string
+  change: (theme: string) => void
+  iconsOnly: boolean
+  onMenuChange: (icons: boolean) => void
+}) {
   return (
     <section className="page settings">
       <h1>Settings</h1>
@@ -81,13 +92,24 @@ function Settings({ theme, change }: { theme: string; change: (theme: string) =>
       <div className="settings-panel">
         <section>
           <h2>Appearance</h2>
-          <div className="filter-row">
+          <div className="filter-row" role="group" aria-label="Theme">
             {['dark', 'light'].map((t) => (
               <button key={t} aria-pressed={t === theme} onClick={() => change(t)}>
                 {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />} {t === 'dark' ? 'Dark' : 'Light'}
               </button>
             ))}
           </div>
+          <fieldset className="menu-preference">
+            <legend>Top menu</legend>
+            <div className="filter-row">
+              <button aria-pressed={!iconsOnly} onClick={() => onMenuChange(false)}>
+                <Type size={16} aria-hidden /> Words
+              </button>
+              <button aria-pressed={iconsOnly} onClick={() => onMenuChange(true)}>
+                <LayoutGrid size={16} aria-hidden /> Icons
+              </button>
+            </div>
+          </fieldset>
         </section>
         <section>
           <h2>Local workspace</h2>
@@ -184,7 +206,7 @@ export default function App() {
       menuRef.current?.focus()
     }
   }, [open, narrow])
-  const [collapsed, setCollapsed] = useState(
+  const [iconsOnly, setIconsOnly] = useState(
     () => readStored<boolean>('sidebar-collapsed', false) === true,
   )
   const limited = useStorageLimited()
@@ -216,16 +238,12 @@ export default function App() {
     setTheme(t)
     writeStored('theme', t)
   }
-  function toggle() {
-    if (window.matchMedia('(max-width: 840px)').matches) {
-      setOpen(!open)
-      return
-    }
-    setCollapsed(!collapsed)
-    writeStored('sidebar-collapsed', !collapsed)
+  function changeMenu(icons: boolean) {
+    setIconsOnly(icons)
+    writeStored('sidebar-collapsed', icons)
   }
   return (
-    <div className={'shell ' + (open ? 'nav-open ' : '') + (collapsed ? 'nav-compact' : '')}>
+    <div className={'shell ' + (open ? 'nav-open ' : '') + (iconsOnly ? 'nav-compact' : '')}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -240,7 +258,12 @@ export default function App() {
                 <X size={16} />
               </button>
             )}
-            <Link className="brand" title="wireFrame8029 home" to="/" onClick={() => setOpen(false)}>
+            <Link
+              className="brand"
+              aria-label="wireFrame8029 home"
+              to="/"
+              onClick={() => setOpen(false)}
+            >
               <img
                 src={
                   theme === 'light'
@@ -249,10 +272,6 @@ export default function App() {
                 }
                 alt=""
               />
-              <span>
-                wireFrame8029
-                <small>FRC · 2027 season</small>
-              </span>
             </Link>
             <nav aria-label="Main navigation">
               {navigation.map((group) => (
@@ -285,35 +304,29 @@ export default function App() {
             <TeamCredit inMenu />
           </div>
           <div className="topbar">
-            <button
-              ref={menuRef}
-              aria-controls="workspace-navigation"
-              aria-expanded={narrow ? open : !collapsed}
-              className="menu-button"
-              aria-label="Toggle navigation"
-              onClick={toggle}
-            >
-              {open ? (
-                <X />
-              ) : (
-                <>
-                  <Menu className="mobile-icon" />
-                  <PanelTop className="desktop-icon" />
-                </>
-              )}
-            </button>
             {narrow && (
-              <Link to="/" className="mobile-brand" aria-label="wireFrame8029 home">
-                <img
-                  alt=""
-                  src={
-                    theme === 'light'
-                      ? '/assets/wf-8029-light-theme.png'
-                      : '/assets/wf-8029-transparent.png'
-                  }
-                />
-                <span>wireFrame8029</span>
-              </Link>
+              <>
+                <button
+                  ref={menuRef}
+                  aria-controls="workspace-navigation"
+                  aria-expanded={open}
+                  className="menu-button"
+                  aria-label="Toggle navigation"
+                  onClick={() => setOpen(!open)}
+                >
+                  {open ? <X /> : <Menu />}
+                </button>
+                <Link to="/" className="mobile-brand" aria-label="wireFrame8029 home">
+                  <img
+                    alt=""
+                    src={
+                      theme === 'light'
+                        ? '/assets/wf-8029-light-theme.png'
+                        : '/assets/wf-8029-transparent.png'
+                    }
+                  />
+                </Link>
+              </>
             )}
             {home && welcome ? (
               <FirstVisitGuide
@@ -410,7 +423,17 @@ export default function App() {
             <Route path="/simulators/configuration" element={<ControllerSetup />} />
             <Route path="/simulators/:tool" element={<Simulator />} />
             <Route path="/troubleshooting" element={<Troubleshooting />} />
-            <Route path="/settings" element={<Settings theme={theme} change={change} />} />
+            <Route
+              path="/settings"
+              element={
+                <Settings
+                  theme={theme}
+                  change={change}
+                  iconsOnly={iconsOnly}
+                  onMenuChange={changeMenu}
+                />
+              }
+            />
             <Route
               path="*"
               element={

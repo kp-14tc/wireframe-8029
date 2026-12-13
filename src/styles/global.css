@@ -162,21 +162,12 @@ small {
   justify-content: space-between;
   gap: 20px;
 }
-.brand,
-.mobile-brand {
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.15;
-  white-space: nowrap;
-}
 .brand img,
 .mobile-brand img {
   width: 48px;
   height: 34px;
   object-fit: contain;
 }
-.brand small,
 .team-sign small {
   display: block;
   margin-top: 4px;
@@ -220,7 +211,6 @@ small {
   color: var(--text);
   background: var(--panel2);
 }
-.mobile-icon,
 .nav-scrim {
   display: none;
 }
@@ -354,6 +344,13 @@ small {
   font-size: 20px;
   font-weight: 600;
 }
+.menu-preference {
+  padding-top: 2px;
+}
+.menu-preference legend {
+  color: var(--secondary);
+  font-weight: 500;
+}
 .filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -398,6 +395,9 @@ small {
 @media (max-width: 840px) {
   .settings-panel {
     grid-template-columns: 1fr;
+  }
+  .menu-preference {
+    display: none;
   }
 }
 .settings-panel p {
@@ -475,9 +475,6 @@ small {
     gap: 4px;
     padding-left: 4px;
   }
-  .brand span {
-    display: none;
-  }
   .nav-compact .nav-link {
     padding-inline: 14px;
   }
@@ -485,15 +482,6 @@ small {
 @media (min-width: 841px) and (max-width: 980px) {
   .nav-link {
     padding-inline: 6px;
-  }
-  .nav-link:not(.active) span {
-    display: none;
-  }
-  .nav-link:not(.active) svg {
-    display: block;
-  }
-  .nav-link:not(.active) {
-    padding-inline: 14px;
   }
 }
 @media (max-width: 840px) {
@@ -518,7 +506,6 @@ small {
   .brand {
     padding: 16px 12px;
     border-bottom: var(--rule);
-    font-size: 16px;
   }
   .nav-group + .nav-group {
     margin-top: 16px;
@@ -559,12 +546,6 @@ small {
     background: #0008;
     z-index: 35;
   }
-  .mobile-icon {
-    display: block;
-  }
-  .desktop-icon {
-    display: none;
-  }
   .masthead-inner {
     min-height: 56px;
   }
@@ -577,7 +558,6 @@ small {
   }
   .mobile-brand {
     margin-right: auto;
-    font-size: 16px;
   }
   .mobile-brand img {
     width: 42px;
@@ -592,9 +572,6 @@ small {
 @media (max-width: 620px) {
   :root {
     --gutter: 16px;
-  }
-  .mobile-brand span {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
