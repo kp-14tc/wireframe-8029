@@ -139,8 +139,15 @@ function Privacy() {
         Hosting logs are separate from your browser records. The provider and its configuration determine
         how long they are kept. For copies hosted on Vercel, see the{' '}
         <a href="https://vercel.com/legal/privacy-notice">Vercel privacy notice</a>. The app itself sets
-        no tracking cookies, runs no advertising or analytics scripts and does not sell personal
-        information.
+        no tracking cookies, runs no advertising scripts and does not sell personal information.
+      </p>
+      <h2>Page views</h2>
+      <p>
+        On Vercel, we use{' '}
+        <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a> to see which
+        pages people visit. We remove query parameters and fragments from each page address before
+        reporting it. Vercel may also record the time, referring site, approximate location, browser and
+        device type. We do not send your saved projects, notes or scores to Analytics.
       </p>
       <h2>Videos and external links</h2>
       <p>
@@ -332,7 +339,12 @@ export function PolicyPage({ page }: { page: keyof typeof policyTitles }) {
       <header>
         <h1>{policyTitles[page]}</h1>
         <p>
-          Updated <time dateTime="2026-12-12">December 12, 2026</time>
+          Updated{' '}
+          {page === 'privacy' ? (
+            <time dateTime="2026-12-20">December 20, 2026</time>
+          ) : (
+            <time dateTime="2026-12-12">December 12, 2026</time>
+          )}
         </p>
       </header>
       <div>{page === 'privacy' ? <Privacy /> : page === 'terms' ? <Terms /> : <Safety />}</div>

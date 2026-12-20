@@ -8,6 +8,7 @@ const site = process.env.SITE_URL || (host && `https://${host}`)
 const origin = site ? new URL(site).origin : ''
 
 export default defineConfig({
+  define: { 'import.meta.env.VERCEL': JSON.stringify(process.env.VERCEL === '1') },
   plugins: [
     react(),
     tailwindcss(),

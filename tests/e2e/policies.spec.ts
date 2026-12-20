@@ -47,6 +47,12 @@ test('the policy links and contact work across the workspace and on direct visit
     await page.reload()
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(page).toHaveTitle(title + ' | wireFrame8029')
+    if (path === 'privacy') {
+      await expect(page.getByRole('link', { name: 'Vercel Web Analytics' })).toHaveAttribute(
+        'href',
+        'https://vercel.com/docs/analytics/privacy-policy',
+      )
+    }
     await page.setViewportSize({ width: 375, height: 812 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
   }

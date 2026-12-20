@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon.svg|manifest.webmanifest|sw.js).*)",
+      "source": "/((?!_vercel/|assets/|favicon.svg|manifest.webmanifest|sw.js).*)",
       "destination": "/index.html"
     }
   ],

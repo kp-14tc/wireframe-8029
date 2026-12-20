@@ -14,6 +14,7 @@
     "format": "prettier --write src tests scripts/*.mjs *.config.ts *.config.js"
   },
   "dependencies": {
+    "@vercel/analytics": "2.0.1",
     "@xyflow/react": "13.1.0",
     "katex": "0.19.1",
     "lucide-react": "1.90.0",
